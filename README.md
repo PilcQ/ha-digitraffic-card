@@ -29,24 +29,22 @@ A dashboard card for the [Digitraffic Traffic Messages](https://github.com/PilcQ
 ## Requirements
 
 - Home Assistant 2026.3 or newer
-- The [Digitraffic Traffic Messages](https://github.com/PilcQ/ha-digitraffic) integration. Version 0.2.0 or newer is recommended: it adds the detour, estimated duration and per-area grouping that the card uses. Older versions work with fewer details.
+- The [Digitraffic Traffic Messages](https://github.com/PilcQ/ha-digitraffic) integration, version 0.3.0 or newer, which includes this card.
 
 ## Installation
 
-### Marketplace (recommended)
+**The card comes with the [Digitraffic integration](https://github.com/PilcQ/ha-digitraffic) from version 0.3.0.** It loads automatically and is updated together with the integration, so there is nothing else to install. Reload the browser once after installing or updating the integration.
 
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=PilcQ&repository=ha-digitraffic-card&category=plugin)
+### Without the integration's copy (advanced)
 
-1. Click the button above, or search for **Digitraffic Card** in the Home Assistant Marketplace.
-2. Install it. The Marketplace adds the dashboard resource for you.
-3. Reload the browser.
-
-### Manual
+Only needed if you want a different card version than the one bundled with the integration.
 
 1. Download `digitraffic-card.js` from the [latest release](https://github.com/PilcQ/ha-digitraffic-card/releases/latest).
 2. Copy it to `config/www/digitraffic-card.js`.
 3. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**, enter `/local/digitraffic-card.js` and choose **JavaScript module**.
 4. Reload the browser.
+
+If both copies are present, the first one to load is used.
 
 ## Adding the card
 
@@ -105,7 +103,7 @@ npm run build     # dist/digitraffic-card.js
 npm run watch     # rebuild on change
 ```
 
-Releases are made from **Actions → Release → Run workflow**: it tests, builds and attaches `digitraffic-card.js` to a new GitHub release.
+Releases are made from **Actions → Release → Run workflow**: it tests, builds and attaches `digitraffic-card.js` to a new GitHub release. The next integration release bundles the latest card release.
 
 ## Support
 
