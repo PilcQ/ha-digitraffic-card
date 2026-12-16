@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead? A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Card configuration
+      description: The card's YAML (Edit card → Show code editor).
+      render: yaml
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Card version
+      description: Shown in the browser console as DIGITRAFFIC-CARD x.y.z.
+    validations:
+      required: true
+  - type: input
+    id: integration_version
+    attributes:
+      label: Digitraffic integration version
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console errors
+      render: text

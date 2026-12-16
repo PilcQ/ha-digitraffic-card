@@ -1,0 +1,64 @@
+export type Category = "accident" | "closure" | "other";
+
+export const CATEGORIES: readonly Category[] = ["accident", "closure", "other"];
+
+export type Language = "auto" | "fi" | "en";
+
+export interface DigitrafficCardConfig {
+  type: string;
+  /** The area's incident count sensor, e.g. sensor.home_active_incidents. */
+  entity?: string;
+  title?: string;
+  types?: Category[];
+  max_rows?: number;
+  show_map?: boolean;
+  map_height?: number;
+  show_home?: boolean;
+  language?: Language;
+}
+
+export interface HassEntityState {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown>;
+  last_changed?: string;
+  last_updated?: string;
+}
+
+export interface HassEntityRegistryEntry {
+  entity_id: string;
+  device_id?: string | null;
+  platform?: string;
+}
+
+/** The parts of the Home Assistant frontend `hass` object this card uses. */
+export interface HomeAssistant {
+  states: Record<string, HassEntityState>;
+  entities?: Record<string, HassEntityRegistryEntry>;
+  locale?: { language: string };
+  language?: string;
+  themes?: { darkMode?: boolean };
+}
+
+export interface Incident {
+  entityId: string;
+  id: string;
+  title: string;
+  category: Category;
+  type: string;
+  road: number | null;
+  roadName: string | null;
+  municipality: string | null;
+  distanceKm: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  startTime: Date | null;
+  endTime: Date | null;
+  description: string | null;
+  comment: string | null;
+  features: string[];
+  detour: string | null;
+  estimatedDuration: string | null;
+  estimatedMin: number | null;
+  estimatedMax: number | null;
+}
