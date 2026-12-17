@@ -6,6 +6,8 @@ import {
   type HassEntityState,
   type HomeAssistant,
   type Incident,
+  KINDS,
+  type Kind,
 } from "./types";
 
 export const SOURCE = "digitraffic";
@@ -16,6 +18,32 @@ export const CATEGORY_STYLE: Record<Category, { icon: string; color: string }> =
   closure: { icon: "mdi:road-variant", color: "#ff9800" },
   other: { icon: "mdi:alert", color: "#f4b400" },
 };
+
+/** Icons per event kind, the same ones the integration gives its map pins. */
+export const KIND_ICONS: Record<Kind, string> = {
+  accident: "mdi:car-emergency",
+  fire: "mdi:fire",
+  vehicle: "mdi:car-wrench",
+  animal: "mdi:paw",
+  obstacle: "mdi:sign-caution",
+  weather: "mdi:weather-snowy-rainy",
+  closure: "mdi:boom-gate",
+  lane_closure: "mdi:arrow-collapse-horizontal",
+  roadwork: "mdi:traffic-cone",
+  ferry: "mdi:ferry",
+  traffic_lights: "mdi:traffic-light",
+  special_transport: "mdi:truck-trailer",
+  restriction: "mdi:car-off",
+  congestion: "mdi:car-multiple",
+  other: "mdi:alert-circle",
+};
+
+/** Event kind from the integration (0.4+), or the closest match for older versions. */
+export function kindOf(attrs: Record<string, unknown>, category: Category): Kind {
+  const kind = attrs.kind;
+  if (typeof kind === "string" && (KINDS as readonly string[]).includes(kind)) return kind as Kind;
+  return category === "other" ? "other" : category;
+}
 
 const DETOUR = /kiertotie|detour/i;
 
@@ -65,11 +93,13 @@ export function findDetour(attrs: Record<string, unknown>): string | null {
 
 export function toIncident(state: HassEntityState): Incident {
   const a = state.attributes;
+  const category = categorize(a);
   return {
     entityId: state.entity_id,
     id: str(a.external_id) ?? state.entity_id,
     title: str(a.title) ?? str(a.friendly_name) ?? state.entity_id,
-    category: categorize(a),
+    category,
+    kind: kindOf(a, category),
     type: str(a.type) ?? "general",
     road: num(a.road),
     roadName: str(a.road_name),

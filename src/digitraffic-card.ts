@@ -6,11 +6,12 @@ import {
   estimatedLabel,
   findAreaSensors,
   formatDistance,
+  KIND_ICONS,
   roadLabel,
   shortTitle,
   summary,
 } from "./incidents";
-import { localizer, resolveLanguage, type LocalizeFunc } from "./localize";
+import { localizer, resolveLanguage, type LocalizeFunc, type LocalizeKey } from "./localize";
 import { ensureHaMap, focusOnMap } from "./map";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
@@ -111,7 +112,12 @@ export class DigitrafficCard extends LitElement {
   private _mapEntities(incidents: Incident[]) {
     const pins = incidents
       .filter((i) => i.latitude !== null && i.longitude !== null)
-      .map((i) => ({ entity_id: i.entityId, color: CATEGORY_STYLE[i.category].color }));
+      .map((i) => ({
+        entity_id: i.entityId,
+        color: CATEGORY_STYLE[i.category].color,
+        // Show what is happening (accident, roadwork…) instead of the name's initials.
+        label_mode: "icon",
+      }));
     const showHome = this._config?.show_home ?? DEFAULTS.show_home;
     return showHome && this.hass?.states["zone.home"]
       ? [{ entity_id: "zone.home", color: "var(--primary-color)" }, ...pins]
@@ -199,7 +205,9 @@ export class DigitrafficCard extends LitElement {
   private _renderRow(incident: Incident, t: LocalizeFunc): TemplateResult {
     const style = CATEGORY_STYLE[incident.category];
     const expanded = this._expanded === incident.id;
+    const kindLabel = t(`kind.${incident.kind}` as LocalizeKey);
     const meta = [
+      kindLabel,
       roadLabel(incident.road, this._lang, t),
       durationLabel(incident, t),
       formatDistance(incident.distanceKm, this._lang),
@@ -210,10 +218,10 @@ export class DigitrafficCard extends LitElement {
         <button
           class="row-main"
           aria-expanded=${expanded ? "true" : "false"}
-          title=${t(`category.${incident.category}`)}
+          title=${kindLabel}
           @click=${() => this._toggle(incident)}
         >
-          <span class="badge"><ha-icon .icon=${style.icon}></ha-icon></span>
+          <span class="badge"><ha-icon .icon=${KIND_ICONS[incident.kind]}></ha-icon></span>
           <span class="text">
             <span class="row-title" title=${incident.title}>${shortTitle(incident.title)}</span>
             <span class="meta">${meta.join(" · ")}</span>
