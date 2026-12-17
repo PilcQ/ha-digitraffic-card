@@ -22,7 +22,7 @@ A dashboard card for the [Digitraffic Traffic Messages](https://github.com/PilcQ
 - 📏 **Nearest first.** Each row shows the road (Vt 3, Kt 50, St 130, Mt 2250), how long the disruption has lasted and the distance.
 - 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
 - 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it.
-- 🏠 **One card per area.** Pick Home, Work or the cottage if you added the integration several times.
+- 🏠 **One card per area.** Pick Home, Work or the cottage if you added the integration several times. The map always shows the chosen area (its centre and radius) and its incidents, even when your home is elsewhere.
 - 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, map height, language.
 - 🇫🇮 🇬🇧 Finnish and English. By default the card follows your Home Assistant language.
 
@@ -111,7 +111,7 @@ Event kinds need the Digitraffic integration 0.4.0 or newer. With older versions
 | `max_rows`   | Rows shown before **+N more**                                                                 | `5`                           |
 | `show_map`   | Show the map                                                                                  | `true`                        |
 | `map_height` | Map height in pixels                                                                          | `220`                         |
-| `show_home`  | Show your home on the map                                                                     | `true`                        |
+| `show_home`  | Show your home on the map (it never moves the view away from the area)                        | `true`                        |
 | `language`   | `auto`, `fi` or `en`                                                                          | `auto` (Home Assistant's own) |
 
 ## Data and attribution

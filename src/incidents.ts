@@ -240,3 +240,59 @@ export function summary(incidents: Incident[], t: LocalizeFunc): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+export interface Area {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+}
+
+/** The area's centre and radius from its sensor (integration 0.5+). */
+export function areaOf(hass: HomeAssistant, entity?: string): Area | null {
+  if (!entity) return null;
+  const attrs = hass.states[entity]?.attributes ?? {};
+  const latitude = num(attrs.center_latitude);
+  const longitude = num(attrs.center_longitude);
+  if (latitude === null || longitude === null) return null;
+  return { latitude, longitude, radiusKm: num(attrs.radius_km) ?? 0 };
+}
+
+export type Bounds = [[number, number], [number, number]];
+
+/** Finland, for areas that cover the whole country. */
+export const FINLAND_BOUNDS: Bounds = [
+  [59.7, 19.5],
+  [70.1, 31.6],
+];
+
+const KM_PER_DEGREE = 111.32;
+
+/**
+ * What the map should show: the area around its centre and every pin.
+ * Home is left out on purpose, so a card for Inari shows Inari even when
+ * home is in Riihimäki. Null means nothing to fit (no area, no pins).
+ */
+export function mapBounds(area: Area | null, incidents: Incident[]): Bounds | null {
+  const points: Array<[number, number]> = incidents
+    .filter((i) => i.latitude !== null && i.longitude !== null)
+    .map((i) => [i.latitude as number, i.longitude as number]);
+  if (area) {
+    if (area.radiusKm > 0) {
+      const dLat = area.radiusKm / KM_PER_DEGREE;
+      const dLon = area.radiusKm / (KM_PER_DEGREE * Math.cos((area.latitude * Math.PI) / 180));
+      points.push(
+        [area.latitude - dLat, area.longitude - dLon],
+        [area.latitude + dLat, area.longitude + dLon],
+      );
+    } else if (!points.length) {
+      return FINLAND_BOUNDS;
+    }
+  }
+  if (!points.length) return null;
+  const lats = points.map((p) => p[0]);
+  const lons = points.map((p) => p[1]);
+  return [
+    [Math.min(...lats), Math.min(...lons)],
+    [Math.max(...lats), Math.max(...lons)],
+  ];
+}
