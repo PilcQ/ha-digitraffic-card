@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaOf,
   areaPins,
   categorize,
   collectIncidents,
@@ -7,9 +8,11 @@ import {
   estimatedLabel,
   findAreaSensors,
   findDetour,
+  FINLAND_BOUNDS,
   KIND_ICONS,
   kindOf,
   formatDistance,
+  mapBounds,
   roadLabel,
   shortTitle,
   summary,
@@ -206,5 +209,45 @@ describe("kind", () => {
       expect(fi(`kind.${kind}` as LocalizeKey)).not.toContain("kind.");
       expect(en(`kind.${kind}` as LocalizeKey)).not.toContain("kind.");
     }
+  });
+});
+
+describe("map bounds", () => {
+  const inari = { latitude: 68.9, longitude: 27.0, radiusKm: 20 };
+
+  it("reads the area from the sensor", () => {
+    const hass = makeHass([]);
+    expect(areaOf(hass, "sensor.home_active_incidents")).toBeNull();
+    Object.assign(hass.states["sensor.home_active_incidents"].attributes, {
+      center_latitude: 68.9,
+      center_longitude: 27.0,
+      radius_km: 20,
+    });
+    expect(areaOf(hass, "sensor.home_active_incidents")).toEqual(inari);
+    expect(areaOf(hass)).toBeNull();
+  });
+
+  it("covers the area's radius even without incidents", () => {
+    const [[s, w], [n, e]] = mapBounds(inari, [])!;
+    expect((s + n) / 2).toBeCloseTo(68.9);
+    expect((w + e) / 2).toBeCloseTo(27.0);
+    expect((n - s) * 111.32).toBeCloseTo(40);
+    expect(e - w).toBeGreaterThan(n - s); // longitude degrees are shorter up north
+  });
+
+  it("includes pins outside the radius and never home", () => {
+    const far = toIncident(pin("far", 50, { latitude: 69.5, longitude: 27.0 }));
+    const [, [n]] = mapBounds(inari, [far])!;
+    expect(n).toBe(69.5);
+  });
+
+  it("shows Finland for a whole-country area and nothing without data", () => {
+    expect(mapBounds({ ...inari, radiusKm: 0 }, [])).toEqual(FINLAND_BOUNDS);
+    expect(mapBounds(null, [])).toBeNull();
+    const one = toIncident(pin("a", 1, { latitude: 60, longitude: 25 }));
+    expect(mapBounds(null, [one])).toEqual([
+      [60, 25],
+      [60, 25],
+    ]);
   });
 });

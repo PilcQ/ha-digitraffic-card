@@ -38,6 +38,21 @@ export function ensureHaMap(timeoutMs = 10000): Promise<boolean> {
 interface LeafletLike {
   setView(center: [number, number], zoom?: number, options?: Record<string, unknown>): unknown;
   getZoom(): number;
+  fitBounds?(
+    bounds: [[number, number], [number, number]],
+    options?: Record<string, unknown>,
+  ): unknown;
+}
+
+/** Fit the map to bounds. Returns false while Leaflet is still loading. */
+export function fitMap(
+  map: HTMLElement & Record<string, unknown>,
+  bounds: [[number, number], [number, number]],
+): boolean {
+  const leaflet = map.leafletMap as LeafletLike | undefined;
+  if (!leaflet?.fitBounds) return false;
+  leaflet.fitBounds(bounds, { padding: [24, 24], maxZoom: FOCUS_ZOOM });
+  return true;
 }
 
 const FOCUS_ZOOM = 13;

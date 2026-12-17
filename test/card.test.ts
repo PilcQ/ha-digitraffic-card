@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DigitrafficCard } from "../src/digitraffic-card";
 import { DigitrafficCardEditor } from "../src/editor";
 import { localizer, resolveLanguage } from "../src/localize";
@@ -114,6 +114,37 @@ describe("digitraffic-card", () => {
       label_mode: "icon",
       color: "#f4b400",
     });
+  });
+
+  it("fits the map to the card's own area, not home", async () => {
+    customElements.get("ha-map") ?? customElements.define("ha-map", class extends HTMLElement {});
+    const hass = makeHass([]);
+    Object.assign(hass.states["sensor.home_active_incidents"].attributes, {
+      center_latitude: 68.9,
+      center_longitude: 27.0,
+      radius_km: 20,
+    });
+    const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+    await new Promise((r) => setTimeout(r, 0));
+    await card.updateComplete;
+    const map = card.shadowRoot!.querySelector("ha-map") as HTMLElement & Record<string, unknown>;
+    expect(map.autoFit).toBe(false);
+    expect((map.entities as Array<Record<string, unknown>>)[0]).toMatchObject({
+      entity_id: "zone.home",
+      focus: false,
+    });
+    const fitBounds = vi.fn();
+    map.leafletMap = { fitBounds, setView: vi.fn(), getZoom: () => 9 };
+    await new Promise((r) => setTimeout(r, 300));
+    expect(fitBounds).toHaveBeenCalledOnce();
+    const [[s, w], [n, e]] = fitBounds.mock.calls[0][0];
+    expect((s + n) / 2).toBeCloseTo(68.9);
+    expect((w + e) / 2).toBeCloseTo(27.0);
+
+    // Same area and pins: the user's own panning is kept.
+    card.hass = { ...hass };
+    await card.updateComplete;
+    expect(fitBounds).toHaveBeenCalledOnce();
   });
 
   it("filters by type", async () => {

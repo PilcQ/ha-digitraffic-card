@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import {
+  areaOf,
   CATEGORY_STYLE,
   collectIncidents,
   durationLabel,
@@ -7,12 +8,13 @@ import {
   findAreaSensors,
   formatDistance,
   KIND_ICONS,
+  mapBounds,
   roadLabel,
   shortTitle,
   summary,
 } from "./incidents";
 import { localizer, resolveLanguage, type LocalizeFunc, type LocalizeKey } from "./localize";
-import { ensureHaMap, focusOnMap } from "./map";
+import { ensureHaMap, fitMap, focusOnMap } from "./map";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
 
@@ -120,9 +122,12 @@ export class DigitrafficCard extends LitElement {
       }));
     const showHome = this._config?.show_home ?? DEFAULTS.show_home;
     return showHome && this.hass?.states["zone.home"]
-      ? [{ entity_id: "zone.home", color: "var(--primary-color)" }, ...pins]
+      ? // focus: false keeps home from pulling the view away from the area.
+        [{ entity_id: "zone.home", color: "var(--primary-color)", focus: false }, ...pins]
       : pins;
   }
+
+  private _fitRetry?: ReturnType<typeof setTimeout>;
 
   private _updateMap(): void {
     const map = this.renderRoot.querySelector("ha-map") as
@@ -130,12 +135,37 @@ export class DigitrafficCard extends LitElement {
     if (!map || !this.hass) return;
     this._mapEl = map;
     map.hass = this.hass;
-    const entities = this._mapEntities(this._incidents());
+    const incidents = this._incidents();
+    const entities = this._mapEntities(incidents);
     const key = JSON.stringify(entities);
     if (map.dataset.entities !== key) {
       map.dataset.entities = key;
       map.entities = entities;
     }
+    this._fit(map, mapBounds(areaOf(this.hass, this._config?.entity), incidents));
+  }
+
+  /** Show the card's own area. Refit only when the area or the pins change. */
+  private _fit(
+    map: HTMLElement & Record<string, unknown>,
+    bounds: ReturnType<typeof mapBounds>,
+    attempt = 0,
+  ): void {
+    clearTimeout(this._fitRetry);
+    if (!bounds) return;
+    const key = JSON.stringify(bounds);
+    if (map.dataset.bounds === key) return;
+    if (fitMap(map, bounds)) {
+      map.dataset.bounds = key;
+    } else if (attempt < 40) {
+      // Leaflet loads after the element is created.
+      this._fitRetry = setTimeout(() => this._fit(map, bounds, attempt + 1), 250);
+    }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._fitRetry);
   }
 
   private _toggle(incident: Incident): void {
@@ -177,7 +207,7 @@ export class DigitrafficCard extends LitElement {
           this._showMap && this._mapReady
             ? html`<ha-map
                 style="height:${this._mapHeight}px"
-                .autoFit=${true}
+                .autoFit=${!areaOf(this.hass, this._config.entity)}
                 .fitZones=${false}
               ></ha-map>`
             : nothing
