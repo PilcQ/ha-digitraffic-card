@@ -2,6 +2,26 @@ export type Category = "accident" | "closure" | "other";
 
 export const CATEGORIES: readonly Category[] = ["accident", "closure", "other"];
 
+export const KINDS = [
+  "accident",
+  "fire",
+  "vehicle",
+  "animal",
+  "obstacle",
+  "weather",
+  "closure",
+  "lane_closure",
+  "roadwork",
+  "ferry",
+  "traffic_lights",
+  "special_transport",
+  "restriction",
+  "congestion",
+  "other",
+] as const;
+
+export type Kind = (typeof KINDS)[number];
+
 export type Language = "auto" | "fi" | "en";
 
 export interface DigitrafficCardConfig {
@@ -45,6 +65,7 @@ export interface Incident {
   id: string;
   title: string;
   category: Category;
+  kind: Kind;
   type: string;
   road: number | null;
   roadName: string | null;

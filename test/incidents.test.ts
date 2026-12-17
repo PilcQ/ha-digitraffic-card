@@ -7,13 +7,16 @@ import {
   estimatedLabel,
   findAreaSensors,
   findDetour,
+  KIND_ICONS,
+  kindOf,
   formatDistance,
   roadLabel,
   shortTitle,
   summary,
   toIncident,
 } from "../src/incidents";
-import { localizer } from "../src/localize";
+import { localizer, type LocalizeKey } from "../src/localize";
+import { KINDS } from "../src/types";
 import { makeHass, pin } from "./fixtures";
 
 const fi = localizer("fi");
@@ -183,5 +186,25 @@ describe("shortTitle", () => {
       "Rautatienkatu, Tampere",
     );
     expect(shortTitle("Liikennetiedote.")).toBe("Liikennetiedote.");
+  });
+});
+
+describe("kind", () => {
+  it("uses the integration's kind and icon table", () => {
+    const incident = toIncident(pin("a", 1, { kind: "roadwork", category: "other" }));
+    expect(incident.kind).toBe("roadwork");
+    expect(KIND_ICONS[incident.kind]).toBe("mdi:traffic-cone");
+  });
+  it("falls back to the category for older integrations", () => {
+    expect(kindOf({}, "accident")).toBe("accident");
+    expect(kindOf({ kind: "bogus" }, "closure")).toBe("closure");
+    expect(kindOf({}, "other")).toBe("other");
+  });
+  it("has an icon and both translations for every kind", () => {
+    for (const kind of KINDS) {
+      expect(KIND_ICONS[kind]).toMatch(/^mdi:/);
+      expect(fi(`kind.${kind}` as LocalizeKey)).not.toContain("kind.");
+      expect(en(`kind.${kind}` as LocalizeKey)).not.toContain("kind.");
+    }
   });
 });

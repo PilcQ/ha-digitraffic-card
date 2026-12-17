@@ -96,6 +96,26 @@ describe("digitraffic-card", () => {
     expect(card.shadowRoot!.querySelector(".details")).toBeNull();
   });
 
+  it("shows the event kind as the row icon and on the map pin", async () => {
+    customElements.get("ha-map") ?? customElements.define("ha-map", class extends HTMLElement {});
+    const hass = makeHass([pin("a", 1, { kind: "roadwork", category: "other", road: 3 })]);
+    const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+    await new Promise((r) => setTimeout(r, 0));
+    await card.updateComplete;
+    const row = rows(card)[0];
+    expect((row.querySelector(".badge ha-icon") as HTMLElement & { icon: string }).icon).toBe(
+      "mdi:traffic-cone",
+    );
+    expect(row.textContent).toContain("Tietyö · Vt 3");
+    const map = card.shadowRoot!.querySelector("ha-map") as HTMLElement & {
+      entities: Array<Record<string, string>>;
+    };
+    expect(map.entities.find((e) => e.entity_id === "geo_location.a")).toMatchObject({
+      label_mode: "icon",
+      color: "#f4b400",
+    });
+  });
+
   it("filters by type", async () => {
     const hass = makeHass([pin("a", 1, { category: "accident" }), pin("b", 2)]);
     const card = await mount({ types: ["accident"] }, hass);

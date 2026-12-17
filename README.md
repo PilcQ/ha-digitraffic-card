@@ -20,7 +20,7 @@ A dashboard card for the [Digitraffic Traffic Messages](https://github.com/PilcQ
 
 - 🗺️ **Map and list in one card.** The map uses Home Assistant's own map, so it follows your theme.
 - 📏 **Nearest first.** Each row shows the road (Vt 3, Kt 50, St 130, Mt 2250), how long the disruption has lasted and the distance.
-- 🚨 **Colours and icons by type:** accidents red, closures orange, other disruptions yellow, on the list and on the map.
+- 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
 - 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it.
 - 🏠 **One card per area.** Pick Home, Work or the cottage if you added the integration several times.
 - 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, map height, language.
@@ -76,6 +76,30 @@ types:
   - accident
   - closure
 ```
+
+## Icons
+
+Each incident gets an icon for what is happening. The same icon is used on the map pin, in the card's list and as the `geo_location` entity's icon. The colour comes from the type: red for accidents, orange for closures and yellow for everything else. The first matching kind in this table wins, and the announcement's own details are checked before its title and comment.
+
+|                                            Icon                                             | Kind (`kind`)       | Suomeksi        | English            | Shown when the announcement mentions                                 |
+| :-----------------------------------------------------------------------------------------: | ------------------- | --------------- | ------------------ | -------------------------------------------------------------------- |
+|          <img src="docs/icons/accident.svg" width="32" height="32" alt="Accident">          | `accident`          | Onnettomuus     | Accident           | an accident report, or the feature _Onnettomuus_                     |
+|              <img src="docs/icons/fire.svg" width="32" height="32" alt="Fire">              | `fire`              | Tulipalo        | Fire               | fire or smoke                                                        |
+|      <img src="docs/icons/vehicle.svg" width="32" height="32" alt="Stranded vehicle">       | `vehicle`           | Ajoneuvo tiellä | Stranded vehicle   | a broken-down or stopped vehicle                                     |
+|      <img src="docs/icons/animal.svg" width="32" height="32" alt="Animal on the road">      | `animal`            | Eläin tiellä    | Animal on the road | an animal, elk or reindeer                                           |
+|          <img src="docs/icons/obstacle.svg" width="32" height="32" alt="Obstacle">          | `obstacle`          | Este tiellä     | Obstacle           | an obstacle, fallen tree or debris                                   |
+|           <img src="docs/icons/weather.svg" width="32" height="32" alt="Weather">           | `weather`           | Keli            | Weather            | slippery road, snow, ice, flood, storm, wind, fog or poor visibility |
+|         <img src="docs/icons/closure.svg" width="32" height="32" alt="Road closed">         | `closure`           | Tie suljettu    | Road closed        | the road is closed                                                   |
+|      <img src="docs/icons/lane_closure.svg" width="32" height="32" alt="Lane closed">       | `lane_closure`      | Kaista suljettu | Lane closed        | one or more lanes are closed                                         |
+|         <img src="docs/icons/roadwork.svg" width="32" height="32" alt="Roadworks">          | `roadwork`          | Tietyö          | Roadworks          | roadworks, maintenance or paving                                     |
+|             <img src="docs/icons/ferry.svg" width="32" height="32" alt="Ferry">             | `ferry`             | Lautta          | Ferry              | a ferry is stopped or restricted                                     |
+|    <img src="docs/icons/traffic_lights.svg" width="32" height="32" alt="Traffic lights">    | `traffic_lights`    | Liikennevalot   | Traffic lights     | traffic lights are out of order                                      |
+| <img src="docs/icons/special_transport.svg" width="32" height="32" alt="Special transport"> | `special_transport` | Erikoiskuljetus | Special transport  | an oversize transport                                                |
+|       <img src="docs/icons/restriction.svg" width="32" height="32" alt="Restriction">       | `restriction`       | Rajoitus        | Restriction        | height, weight or speed limits                                       |
+|        <img src="docs/icons/congestion.svg" width="32" height="32" alt="Congestion">        | `congestion`        | Ruuhka          | Congestion         | queues or congestion                                                 |
+|          <img src="docs/icons/other.svg" width="32" height="32" alt="Disruption">           | `other`             | Häiriö          | Disruption         | anything else                                                        |
+
+Event kinds need the Digitraffic integration 0.4.0 or newer. With older versions the card shows only the accident, closure and other icons.
 
 ## Options
 
