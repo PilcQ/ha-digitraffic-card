@@ -14,6 +14,13 @@
 
 A dashboard card for the [Digitraffic Traffic Messages](https://github.com/PilcQ/ha-digitraffic) integration: a map and a list of nearby accidents, road closures and other traffic disruptions in Finland, nearest first.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="Digitraffic card: a map with incident icons and a list of nearby accidents, closures and roadworks" width="800">
+</picture>
+
+_Illustrative example with made-up incidents near Riihimäki. In Home Assistant the map is the built-in map._
+
 > 🇫🇮 **Suomeksi:** Kojelautakortti Digitraffic-integraatiolle. Kartta ja lista lähimmistä onnettomuuksista, tiesuluista ja muista liikennehäiriöistä. Rivin painallus avaa koko tiedotteen ja kohdistaa kartan häiriöön. Kortin asetukset tehdään visuaalisella editorilla, ja kortti on suomeksi ja englanniksi.
 
 ## Features
