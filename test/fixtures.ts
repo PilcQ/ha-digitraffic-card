@@ -25,7 +25,11 @@ export function makeHass(
   options: { devices?: Record<string, string>; language?: string } = {},
 ): HomeAssistant {
   const states: Record<string, HassEntityState> = {
-    "zone.home": { entity_id: "zone.home", state: "0", attributes: {} },
+    "zone.home": {
+      entity_id: "zone.home",
+      state: "0",
+      attributes: { latitude: 60.17, longitude: 24.94, friendly_name: "Home" },
+    },
     "sensor.home_active_incidents": {
       entity_id: "sensor.home_active_incidents",
       state: String(pins.length),
