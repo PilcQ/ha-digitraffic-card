@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { DigitrafficCard } from "../src/digitraffic-card";
 import { DigitrafficCardEditor } from "../src/editor";
 import { localizer, resolveLanguage } from "../src/localize";
+import type { DigitrafficOsmMap } from "../src/osm-map";
 import { makeHass, pin } from "./fixtures";
 
 async function mount(config: Record<string, unknown>, hass = makeHass([])) {
@@ -12,6 +13,9 @@ async function mount(config: Record<string, unknown>, hass = makeHass([])) {
   await card.updateComplete;
   return card;
 }
+
+const osmMap = (card: DigitrafficCard) =>
+  card.shadowRoot!.querySelector("digitraffic-osm-map") as DigitrafficOsmMap;
 
 const rows = (card: DigitrafficCard) => [...card.shadowRoot!.querySelectorAll(".row")];
 
@@ -97,27 +101,58 @@ describe("digitraffic-card", () => {
   });
 
   it("shows the event kind as the row icon and on the map pin", async () => {
-    customElements.get("ha-map") ?? customElements.define("ha-map", class extends HTMLElement {});
     const hass = makeHass([pin("a", 1, { kind: "roadwork", category: "other", road: 3 })]);
     const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
-    await new Promise((r) => setTimeout(r, 0));
-    await card.updateComplete;
     const row = rows(card)[0];
     expect((row.querySelector(".badge ha-icon") as HTMLElement & { icon: string }).icon).toBe(
       "mdi:traffic-cone",
     );
     expect(row.textContent).toContain("Tietyö · Vt 3");
-    const map = card.shadowRoot!.querySelector("ha-map") as HTMLElement & {
-      entities: Array<Record<string, string>>;
-    };
-    expect(map.entities.find((e) => e.entity_id === "geo_location.a")).toMatchObject({
-      label_mode: "icon",
-      color: "#f4b400",
-    });
+    const map = osmMap(card);
+    await map.updateComplete;
+    const marker = map.markers.find((m) => !m.home)!;
+    expect(marker).toMatchObject({ icon: "mdi:traffic-cone", color: "#f4b400" });
+    const pinEl = map.shadowRoot!.querySelector(".marker:not(.home)") as HTMLElement;
+    expect((pinEl.querySelector("ha-icon") as HTMLElement & { icon: string }).icon).toBe(
+      "mdi:traffic-cone",
+    );
+  });
+
+  it("draws OpenStreetMap tiles with a referrer and the attribution", async () => {
+    const hass = makeHass([pin("a", 1)]);
+    const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+    const map = osmMap(card);
+    await map.updateComplete;
+    const tiles = [...map.shadowRoot!.querySelectorAll(".tiles img")] as HTMLImageElement[];
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(tiles[0].getAttribute("src")).toMatch(
+      /^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/,
+    );
+    expect(tiles[0].getAttribute("referrerpolicy")).toBe("strict-origin-when-cross-origin");
+    const attr = map.shadowRoot!.querySelector(".attr a") as HTMLAnchorElement;
+    expect(attr.href).toBe("https://www.openstreetmap.org/copyright");
+  });
+
+  it("uses an own tile server and the dark style when asked", async () => {
+    const card = await mount(
+      {
+        entity: "sensor.home_active_incidents",
+        show_map: true,
+        theme: "dark",
+        tile_url: "https://tiles.example.com/{z}/{x}/{y}.png",
+      },
+      makeHass([pin("a", 1)]),
+    );
+    const map = osmMap(card);
+    await map.updateComplete;
+    const el = map.shadowRoot!.querySelector(".map")!;
+    expect(el.classList.contains("dark")).toBe(true);
+    expect(el.classList.contains("own-tiles")).toBe(true);
+    const img = map.shadowRoot!.querySelector(".tiles img")!;
+    expect(img.getAttribute("src")).toMatch(/^https:\/\/tiles\.example\.com\//);
   });
 
   it("fits the map to the card's own area, not home", async () => {
-    customElements.get("ha-map") ?? customElements.define("ha-map", class extends HTMLElement {});
     const hass = makeHass([]);
     Object.assign(hass.states["sensor.home_active_incidents"].attributes, {
       center_latitude: 68.9,
@@ -125,26 +160,45 @@ describe("digitraffic-card", () => {
       radius_km: 20,
     });
     const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
-    await new Promise((r) => setTimeout(r, 0));
-    await card.updateComplete;
-    const map = card.shadowRoot!.querySelector("ha-map") as HTMLElement & Record<string, unknown>;
-    expect(map.autoFit).toBe(false);
-    expect((map.entities as Array<Record<string, unknown>>)[0]).toMatchObject({
-      entity_id: "zone.home",
-      focus: false,
-    });
-    const fitBounds = vi.fn();
-    map.leafletMap = { fitBounds, setView: vi.fn(), getZoom: () => 9 };
-    await new Promise((r) => setTimeout(r, 300));
-    expect(fitBounds).toHaveBeenCalledOnce();
-    const [[s, w], [n, e]] = fitBounds.mock.calls[0][0];
-    expect((s + n) / 2).toBeCloseTo(68.9);
-    expect((w + e) / 2).toBeCloseTo(27.0);
+    const map = osmMap(card);
+    await map.updateComplete;
+    expect(map.view!.lat).toBeCloseTo(68.9, 1);
+    expect(map.view!.lon).toBeCloseTo(27.0, 1);
+    expect(map.markers[0]).toMatchObject({ id: "zone.home", home: true });
+    expect(map.shadowRoot!.querySelector("circle.radius")).not.toBeNull();
 
-    // Same area and pins: the user's own panning is kept.
+    // Same area and pins: the user's own panning and zoom are kept.
+    const fitted = map.view!.z;
+    map.zoomBy(1);
+    const zoomed = map.view!.z;
     card.hass = { ...hass };
     await card.updateComplete;
-    expect(fitBounds).toHaveBeenCalledOnce();
+    await map.updateComplete;
+    expect(map.view!.z).toBe(zoomed);
+    map.recenter();
+    await map.updateComplete;
+    expect(map.view!.z).toBe(fitted);
+    expect(zoomed).toBeGreaterThan(fitted);
+  });
+
+  it("focuses the pin when a row opens, and opens the row when a pin is tapped", async () => {
+    const hass = makeHass([pin("a", 1), pin("b", 2)]);
+    const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+    const map = osmMap(card);
+    (rows(card)[1].querySelector(".row-main") as HTMLButtonElement).click();
+    await card.updateComplete;
+    const b = map.markers.find((m) => m.id === map.selected)!;
+    expect(map.view).toMatchObject({ lat: b.latitude, lon: b.longitude });
+    expect(map.view!.z).toBeGreaterThanOrEqual(13);
+
+    await map.updateComplete;
+    const first = map.markers.find((m) => !m.home && m.id !== b.id)!;
+    const el = [...map.shadowRoot!.querySelectorAll(".marker")].find(
+      (m) => m.getAttribute("aria-label") === first.label,
+    ) as HTMLButtonElement;
+    el.click();
+    await card.updateComplete;
+    expect(rows(card)[0].classList.contains("expanded")).toBe(true);
   });
 
   it("filters by type", async () => {

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import {
   areaOf,
   CATEGORY_STYLE,
@@ -14,7 +14,8 @@ import {
   summary,
 } from "./incidents";
 import { localizer, resolveLanguage, type LocalizeFunc, type LocalizeKey } from "./localize";
-import { ensureHaMap, fitMap, focusOnMap } from "./map";
+import { type DigitrafficOsmMap, type MapMarker } from "./osm-map";
+import "./osm-map";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
 
@@ -33,16 +34,13 @@ export class DigitrafficCard extends LitElement {
     hass: { attribute: false },
     _config: { state: true },
     _expanded: { state: true },
-    _mapReady: { state: true },
     _showAll: { state: true },
   };
 
   hass?: HomeAssistant;
   private _config?: DigitrafficCardConfig;
   private _expanded?: string;
-  private _mapReady = false;
   private _showAll = false;
-  private _mapEl?: HTMLElement & Record<string, unknown>;
 
   static getConfigElement(): HTMLElement {
     return document.createElement("digitraffic-card-editor");
@@ -96,83 +94,64 @@ export class DigitrafficCard extends LitElement {
     return collectIncidents(this.hass, this._config);
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this._showMap && !this._mapReady) {
-      void ensureHaMap().then((ok) => (this._mapReady = ok));
-    }
-  }
-
-  override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    if (changed.has("_config") && this._showMap && !this._mapReady) {
-      void ensureHaMap().then((ok) => (this._mapReady = ok));
-    }
-    this._updateMap();
-  }
-
-  private _mapEntities(incidents: Incident[]) {
-    const pins = incidents
+  private _markers(incidents: Incident[]): MapMarker[] {
+    const t = this._t;
+    const pins: MapMarker[] = incidents
       .filter((i) => i.latitude !== null && i.longitude !== null)
       .map((i) => ({
-        entity_id: i.entityId,
+        id: i.id,
+        latitude: i.latitude as number,
+        longitude: i.longitude as number,
+        // Show what is happening (accident, roadwork…) on the pin.
+        icon: KIND_ICONS[i.kind],
         color: CATEGORY_STYLE[i.category].color,
-        // Show what is happening (accident, roadwork…) instead of the name's initials.
-        label_mode: "icon",
+        label: `${t(`kind.${i.kind}` as LocalizeKey)}: ${shortTitle(i.title)}`,
       }));
+    const home = this.hass?.states["zone.home"];
     const showHome = this._config?.show_home ?? DEFAULTS.show_home;
-    return showHome && this.hass?.states["zone.home"]
-      ? // focus: false keeps home from pulling the view away from the area.
-        [{ entity_id: "zone.home", color: "var(--primary-color)", focus: false }, ...pins]
-      : pins;
+    const lat = Number(home?.attributes.latitude);
+    const lon = Number(home?.attributes.longitude);
+    if (!showHome || !home || !Number.isFinite(lat) || !Number.isFinite(lon)) return pins;
+    // Home is drawn but never fitted, so a card for Inari still shows Inari.
+    const homeMarker: MapMarker = {
+      id: "zone.home",
+      latitude: lat,
+      longitude: lon,
+      icon: "mdi:home",
+      color: "var(--primary-color, #03a9f4)",
+      label: String(home.attributes.friendly_name ?? "Home"),
+      home: true,
+    };
+    return [homeMarker, ...pins];
   }
 
-  private _fitRetry?: ReturnType<typeof setTimeout>;
+  private _darkMap(): boolean {
+    const theme = this._config?.theme ?? "auto";
+    if (theme === "dark") return true;
+    if (theme === "light") return false;
+    return Boolean(this.hass?.themes?.darkMode);
+  }
 
-  private _updateMap(): void {
-    const map = this.renderRoot.querySelector("ha-map") as
-      (HTMLElement & Record<string, unknown>) | null;
-    if (!map || !this.hass) return;
-    this._mapEl = map;
-    map.hass = this.hass;
+  /** A tapped pin opens its row in the list. */
+  private _onMarker(ev: CustomEvent<{ id: string }>): void {
     const incidents = this._incidents();
-    const entities = this._mapEntities(incidents);
-    const key = JSON.stringify(entities);
-    if (map.dataset.entities !== key) {
-      map.dataset.entities = key;
-      map.entities = entities;
-    }
-    this._fit(map, mapBounds(areaOf(this.hass, this._config?.entity), incidents));
-  }
-
-  /** Show the card's own area. Refit only when the area or the pins change. */
-  private _fit(
-    map: HTMLElement & Record<string, unknown>,
-    bounds: ReturnType<typeof mapBounds>,
-    attempt = 0,
-  ): void {
-    clearTimeout(this._fitRetry);
-    if (!bounds) return;
-    const key = JSON.stringify(bounds);
-    if (map.dataset.bounds === key) return;
-    if (fitMap(map, bounds)) {
-      map.dataset.bounds = key;
-    } else if (attempt < 40) {
-      // Leaflet loads after the element is created.
-      this._fitRetry = setTimeout(() => this._fit(map, bounds, attempt + 1), 250);
-    }
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearTimeout(this._fitRetry);
+    const index = incidents.findIndex((i) => i.id === ev.detail.id);
+    if (index < 0) return;
+    if (index >= this._maxRows) this._showAll = true;
+    this._expanded = ev.detail.id;
+    void this.updateComplete.then(() =>
+      this.renderRoot
+        .querySelector(".row.expanded")
+        ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+    );
   }
 
   private _toggle(incident: Incident): void {
     const opening = this._expanded !== incident.id;
     this._expanded = opening ? incident.id : undefined;
-    if (opening && this._mapEl && incident.latitude !== null && incident.longitude !== null) {
-      focusOnMap(this._mapEl, incident.entityId, incident.latitude, incident.longitude);
+    const map = this.renderRoot.querySelector("digitraffic-osm-map") as DigitrafficOsmMap | null;
+    if (opening && map && incident.latitude !== null && incident.longitude !== null) {
+      map.focusOn(incident.latitude, incident.longitude);
     }
   }
 
@@ -203,15 +182,7 @@ export class DigitrafficCard extends LitElement {
           <div class="title">${title}</div>
           ${incidents.length ? html`<div class="summary">${summary(incidents, t)}</div>` : nothing}
         </div>
-        ${
-          this._showMap && this._mapReady
-            ? html`<ha-map
-                style="height:${this._mapHeight}px"
-                .autoFit=${!areaOf(this.hass, this._config.entity)}
-                .fitZones=${false}
-              ></ha-map>`
-            : nothing
-        }
+        ${this._showMap ? this._renderMap(incidents, t) : nothing}
         ${
           incidents.length
             ? html`<ul class="list" role="list">
@@ -230,6 +201,25 @@ export class DigitrafficCard extends LitElement {
         }
       </ha-card>
     `;
+  }
+
+  private _renderMap(incidents: Incident[], t: LocalizeFunc): TemplateResult {
+    const area = areaOf(this.hass!, this._config?.entity);
+    return html`<digitraffic-osm-map
+      style="height:${this._mapHeight}px"
+      .markers=${this._markers(incidents)}
+      .bounds=${mapBounds(area, incidents)}
+      .circle=${area}
+      .selected=${this._expanded}
+      .tileUrl=${this._config?.tile_url}
+      .dark=${this._darkMap()}
+      .labels=${{
+        zoomIn: t("map.zoom_in"),
+        zoomOut: t("map.zoom_out"),
+        recenter: t("map.recenter"),
+      }}
+      @marker-select=${this._onMarker}
+    ></digitraffic-osm-map>`;
   }
 
   private _renderRow(incident: Incident, t: LocalizeFunc): TemplateResult {
@@ -326,7 +316,7 @@ export class DigitrafficCard extends LitElement {
       color: var(--secondary-text-color);
       font-size: 0.875rem;
     }
-    ha-map {
+    digitraffic-osm-map {
       display: block;
       width: 100%;
     }

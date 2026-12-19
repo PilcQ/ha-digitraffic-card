@@ -24,6 +24,8 @@ export type Kind = (typeof KINDS)[number];
 
 export type Language = "auto" | "fi" | "en";
 
+export type MapTheme = "auto" | "light" | "dark";
+
 export interface DigitrafficCardConfig {
   type: string;
   /** The area's incident count sensor, e.g. sensor.home_active_incidents. */
@@ -34,6 +36,10 @@ export interface DigitrafficCardConfig {
   show_map?: boolean;
   map_height?: number;
   show_home?: boolean;
+  /** Map colours: follow Home Assistant (auto), or always light or dark. */
+  theme?: MapTheme;
+  /** Own tile server, e.g. https://tiles.example.com/{z}/{x}/{y}.png. */
+  tile_url?: string;
   language?: Language;
 }
 

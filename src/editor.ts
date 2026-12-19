@@ -9,8 +9,11 @@ const DEFAULT_VALUES = {
   show_map: true,
   map_height: 220,
   show_home: true,
+  theme: "auto",
   language: "auto",
 };
+
+const MAP_OPTIONS = ["map_height", "theme", "tile_url"];
 
 export function editorSchema(t: (key: LocalizeKey) => string) {
   return [
@@ -62,6 +65,19 @@ export function editorSchema(t: (key: LocalizeKey) => string) {
         number: { min: 100, max: 600, step: 10, mode: "slider", unit_of_measurement: "px" },
       },
     },
+    {
+      name: "theme",
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: (["auto", "light", "dark"] as const).map((v) => ({
+            value: v,
+            label: t(`editor.theme.${v}`),
+          })),
+        },
+      },
+    },
+    { name: "tile_url", selector: { text: { type: "url" } } },
   ];
 }
 
@@ -83,7 +99,7 @@ export class DigitrafficCardEditor extends LitElement {
     const t = localizer(resolveLanguage(this.hass, this._config.language));
     const data = { ...DEFAULT_VALUES, ...this._config };
     const schema = editorSchema(t).filter(
-      (s) => s.name !== "map_height" || data.show_map !== false,
+      (s) => !MAP_OPTIONS.includes(s.name) || data.show_map !== false,
     );
     return html`
       <ha-form
@@ -104,6 +120,7 @@ export class DigitrafficCardEditor extends LitElement {
       if (JSON.stringify(value[key]) === JSON.stringify(def)) delete value[key];
     }
     if (!value.title) delete value.title;
+    if (!value.tile_url) delete value.tile_url;
     const config = { ...value, type: this._config?.type ?? "custom:digitraffic-card" };
     this.dispatchEvent(
       new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }),

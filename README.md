@@ -19,18 +19,18 @@ A dashboard card for the [Digitraffic Traffic Messages](https://github.com/PilcQ
   <img src="docs/screenshot.png" alt="Digitraffic card: a map with incident icons and a list of nearby accidents, closures and roadworks" width="800">
 </picture>
 
-_Illustrative example with made-up incidents near Riihimäki. In Home Assistant the map is the built-in map._
+_Illustrative example with made-up incidents near Riihimäki. In Home Assistant the map shows OpenStreetMap. Map data © OpenStreetMap contributors._
 
-> 🇫🇮 **Suomeksi:** Kojelautakortti Digitraffic-integraatiolle. Kartta ja lista lähimmistä onnettomuuksista, tiesuluista ja muista liikennehäiriöistä. Rivin painallus avaa koko tiedotteen ja kohdistaa kartan häiriöön. Kortin asetukset tehdään visuaalisella editorilla, ja kortti on suomeksi ja englanniksi.
+> 🇫🇮 **Suomeksi:** Kojelautakortti Digitraffic-integraatiolle. Kartta ja lista lähimmistä onnettomuuksista, tiesuluista ja muista liikennehäiriöistä. Kartta on OpenStreetMap. Rivin painallus avaa koko tiedotteen ja kohdistaa kartan häiriöön, ja kartan merkin painallus avaa sen rivin. Kortin asetukset tehdään visuaalisella editorilla, ja kortti on suomeksi ja englanniksi.
 
 ## Features
 
-- 🗺️ **Map and list in one card.** The map uses Home Assistant's own map, so it follows your theme.
+- 🗺️ **Map and list in one card.** The map is [OpenStreetMap](https://www.openstreetmap.org/), drawn by the card itself, with a dark style for dark themes. The area's radius is shown as a dashed circle. Zoom with the + and − buttons, a double tap, a pinch or Ctrl/⌘ + mouse wheel (plain scrolling still scrolls the dashboard); the target button shows the whole area again.
 - 📏 **Nearest first.** Each row shows the road (Vt 3, Kt 50, St 130, Mt 2250), how long the disruption has lasted and the distance.
 - 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
-- 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it.
+- 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it. Tap a pin on the map to open its row.
 - 🏠 **One card per area.** Pick Home, Work or the cottage if you added the integration several times. The map always shows the chosen area (its centre and radius) and its incidents, even when your home is elsewhere.
-- 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, map height, language.
+- 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, map height, map style, own tile server, language.
 - 🇫🇮 🇬🇧 Finnish and English. By default the card follows your Home Assistant language.
 
 ## Requirements
@@ -119,11 +119,25 @@ Event kinds need the Digitraffic integration 0.4.0 or newer. With older versions
 | `show_map`   | Show the map                                                                                  | `true`                        |
 | `map_height` | Map height in pixels                                                                          | `220`                         |
 | `show_home`  | Show your home on the map (it never moves the view away from the area)                        | `true`                        |
+| `theme`      | Map style: `auto` follows Home Assistant's dark mode, or `light` / `dark`                     | `auto`                        |
+| `tile_url`   | Own map tile server, e.g. `https://tiles.example.com/{z}/{x}/{y}.png` (`{s}` also works)      | OpenStreetMap                 |
 | `language`   | `auto`, `fi` or `en`                                                                          | `auto` (Home Assistant's own) |
 
 ## Data and attribution
 
-Data comes from [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), through the Digitraffic integration. Announcements are published in Finnish. This is an unofficial card and is not affiliated with Fintraffic.
+| Source                                                        | What                                                       | Licence                                                                          |
+| ------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/) | Traffic announcements, through the Digitraffic integration | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)                        |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright)      | Map tiles                                                  | © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/) |
+
+The browser showing the dashboard loads the map tiles straight from `tile.openstreetmap.org`, so it needs internet access; the list works without it. The card follows the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/): it shows the attribution and sends the page's origin as the referrer. For heavy use, set `tile_url` to your own or a commercial tile server.
+
+Traffic data comes from [Fintraffic / digitraffic.fi](https://www.digitraffic.fi/en/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), through the Digitraffic integration. Announcements are published in Finnish. This is an unofficial card and is not affiliated with Fintraffic.
+
+## Troubleshooting
+
+- **The map stays grey but the list works:** the browser cannot reach `tile.openstreetmap.org` (no internet, an ad blocker or a firewall), or it still runs an old copy of the card. Reload the page with Ctrl+Shift+R, or clear the app's cache in the Companion app.
+- **Too much map, too little list:** lower `map_height`, or turn the map off with `show_map: false`.
 
 ## Development
 
