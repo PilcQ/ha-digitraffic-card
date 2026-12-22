@@ -14,7 +14,7 @@ import {
   summary,
 } from "./incidents";
 import { localizer, resolveLanguage, type LocalizeFunc, type LocalizeKey } from "./localize";
-import { type DigitrafficOsmMap, type MapMarker } from "./osm-map";
+import { type DigitrafficOsmMap, type MapInfo, type MapMarker } from "./osm-map";
 import "./osm-map";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
@@ -41,6 +41,21 @@ export class DigitrafficCard extends LitElement {
   private _config?: DigitrafficCardConfig;
   private _expanded?: string;
   private _showAll = false;
+  /** The map over the whole screen, while it is open. */
+  private _fullMap?: DigitrafficOsmMap;
+  private _scrollTimer?: ReturnType<typeof setTimeout>;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._scrollTimer);
+    this._closeFullMap();
+  }
+
+  protected override updated(): void {
+    if (!this._fullMap) return;
+    if (this._showMap && this.hass) this._updateFullMap();
+    else this._closeFullMap();
+  }
 
   static getConfigElement(): HTMLElement {
     return document.createElement("digitraffic-card-editor");
@@ -139,17 +154,77 @@ export class DigitrafficCard extends LitElement {
     if (index < 0) return;
     if (index >= this._maxRows) this._showAll = true;
     this._expanded = ev.detail.id;
-    void this.updateComplete.then(() =>
-      this.renderRoot
-        .querySelector(".row.expanded")
-        ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+    clearTimeout(this._scrollTimer);
+    // The full screen map hides the list and shows the details itself.
+    if (this._fullMap) return;
+    // Wait for a possible second tap: a double tap zooms, so the map must not move away.
+    this._scrollTimer = setTimeout(
+      () =>
+        this.renderRoot
+          .querySelector(".row.expanded")
+          ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
+      450,
     );
+  }
+
+  private get _cardMap(): DigitrafficOsmMap | null {
+    return this.renderRoot.querySelector("digitraffic-osm-map");
+  }
+
+  /**
+   * The map over the whole screen, where one finger moves it. It lives on the
+   * page body, outside the dashboard, so no card layout can clip it.
+   */
+  private _openFullMap(): void {
+    const source = this._cardMap;
+    if (this._fullMap || !source) return;
+    const map = document.createElement("digitraffic-osm-map") as DigitrafficOsmMap;
+    map.full = true;
+    map.copyViewFrom(source);
+    map.addEventListener("marker-select", (ev) =>
+      this._onMarker(ev as CustomEvent<{ id: string }>),
+    );
+    map.addEventListener("marker-clear", () => (this._expanded = undefined));
+    map.addEventListener("fullscreen-toggle", () => this._closeFullMap());
+    this._fullMap = map;
+    this._updateFullMap();
+    document.body.appendChild(map);
+    void map.updateComplete.then(() => map.focus());
+  }
+
+  private _closeFullMap(): void {
+    if (!this._fullMap) return;
+    this._fullMap.remove();
+    this._fullMap = undefined;
+    this._cardMap?.focus({ preventScroll: true });
+  }
+
+  private _updateFullMap(): void {
+    const incidents = this._incidents();
+    const selected = incidents.find((i) => i.id === this._expanded);
+    Object.assign(this._fullMap!, this._mapProps(incidents, this._t), {
+      info: selected ? this._mapInfo(selected, this._t) : null,
+    });
+  }
+
+  /** The tapped incident in a few lines, for the full screen map. */
+  private _mapInfo(incident: Incident, t: LocalizeFunc): MapInfo {
+    const labelled = (key: LocalizeKey, value: string | null) => value && `${t(key)}: ${value}`;
+    return {
+      title: shortTitle(incident.title),
+      lines: [
+        this._meta(incident, t),
+        incident.description,
+        labelled("detail.estimated", estimatedLabel(incident, t)),
+        labelled("detail.detour", incident.detour),
+      ].filter((line): line is string => Boolean(line)),
+    };
   }
 
   private _toggle(incident: Incident): void {
     const opening = this._expanded !== incident.id;
     this._expanded = opening ? incident.id : undefined;
-    const map = this.renderRoot.querySelector("digitraffic-osm-map") as DigitrafficOsmMap | null;
+    const map = this._cardMap;
     if (opening && map && incident.latitude !== null && incident.longitude !== null) {
       map.focusOn(incident.latitude, incident.longitude);
     }
@@ -203,35 +278,58 @@ export class DigitrafficCard extends LitElement {
     `;
   }
 
-  private _renderMap(incidents: Incident[], t: LocalizeFunc): TemplateResult {
+  /** What the map in the card and the full screen map both show. */
+  private _mapProps(incidents: Incident[], t: LocalizeFunc) {
     const area = areaOf(this.hass!, this._config?.entity);
-    return html`<digitraffic-osm-map
-      style="height:${this._mapHeight}px"
-      .markers=${this._markers(incidents)}
-      .bounds=${mapBounds(area, incidents)}
-      .circle=${area}
-      .selected=${this._expanded}
-      .tileUrl=${this._config?.tile_url}
-      .dark=${this._darkMap()}
-      .labels=${{
+    return {
+      markers: this._markers(incidents),
+      bounds: mapBounds(area, incidents),
+      circle: area,
+      selected: this._expanded,
+      tileUrl: this._config?.tile_url,
+      dark: this._darkMap(),
+      labels: {
         zoomIn: t("map.zoom_in"),
         zoomOut: t("map.zoom_out"),
         recenter: t("map.recenter"),
-      }}
+        fullscreen: t("map.fullscreen"),
+        close: t("map.close"),
+      },
+    };
+  }
+
+  private _renderMap(incidents: Incident[], t: LocalizeFunc): TemplateResult {
+    const map = this._mapProps(incidents, t);
+    return html`<digitraffic-osm-map
+      style="height:${this._mapHeight}px"
+      .markers=${map.markers}
+      .bounds=${map.bounds}
+      .circle=${map.circle}
+      .selected=${map.selected}
+      .tileUrl=${map.tileUrl}
+      .dark=${map.dark}
+      .labels=${map.labels}
       @marker-select=${this._onMarker}
+      @fullscreen-toggle=${this._openFullMap}
     ></digitraffic-osm-map>`;
+  }
+
+  /** Kind, road, duration and distance on one line. */
+  private _meta(incident: Incident, t: LocalizeFunc): string {
+    return [
+      t(`kind.${incident.kind}` as LocalizeKey),
+      roadLabel(incident.road, this._lang, t),
+      durationLabel(incident, t),
+      formatDistance(incident.distanceKm, this._lang),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   private _renderRow(incident: Incident, t: LocalizeFunc): TemplateResult {
     const style = CATEGORY_STYLE[incident.category];
     const expanded = this._expanded === incident.id;
     const kindLabel = t(`kind.${incident.kind}` as LocalizeKey);
-    const meta = [
-      kindLabel,
-      roadLabel(incident.road, this._lang, t),
-      durationLabel(incident, t),
-      formatDistance(incident.distanceKm, this._lang),
-    ].filter(Boolean);
 
     return html`
       <li class="row ${expanded ? "expanded" : ""}" style="--incident-color:${style.color}">
@@ -244,7 +342,7 @@ export class DigitrafficCard extends LitElement {
           <span class="badge"><ha-icon .icon=${KIND_ICONS[incident.kind]}></ha-icon></span>
           <span class="text">
             <span class="row-title" title=${incident.title}>${shortTitle(incident.title)}</span>
-            <span class="meta">${meta.join(" · ")}</span>
+            <span class="meta">${this._meta(incident, t)}</span>
           </span>
           <ha-icon class="chevron" icon="mdi:chevron-down"></ha-icon>
         </button>
