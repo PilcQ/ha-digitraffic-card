@@ -25,7 +25,8 @@ _Illustrative example with made-up incidents near Riihimäki. In Home Assistant 
 
 ## Features
 
-- 🗺️ **Map and list in one card.** The map is [OpenStreetMap](https://www.openstreetmap.org/), drawn by the card itself, with a dark style for dark themes. The area's radius is shown as a dashed circle. Zoom with the + and − buttons, a double tap, a pinch or Ctrl/⌘ + mouse wheel (plain scrolling still scrolls the dashboard); the target button shows the whole area again.
+- 🗺️ **Map and list in one card.** The map is [OpenStreetMap](https://www.openstreetmap.org/), drawn by the card itself, with a dark style for dark themes. The area's radius is shown as a dashed circle. The target button shows the whole area again.
+- 👌 **Easy to move on a phone.** Two fingers move and zoom the map while one finger still scrolls the dashboard. The full screen button opens the map over the whole screen. See [Moving the map](#moving-the-map).
 - 📏 **Nearest first.** Each row shows the road (Vt 3, Kt 50, St 130, Mt 2250), how long the disruption has lasted and the distance.
 - 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
 - 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it. Tap a pin on the map to open its row.
@@ -83,6 +84,19 @@ types:
   - accident
   - closure
 ```
+
+## Moving the map
+
+|                      | In the card                                                         | Full screen                                                   |
+| -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **Phone and tablet** | Two fingers move and zoom the map, one finger scrolls the dashboard | One finger moves the map, two fingers zoom                    |
+| **Mouse**            | Drag to move; + and −, double-click or Ctrl/⌘ + mouse wheel to zoom | The same                                                      |
+| **Tap a pin**        | Opens its row in the list                                           | Shows its details in a small panel on the map                 |
+| **Keyboard**         | Arrow keys move, + and − zoom                                       | The same, and Esc closes the details and then the full screen |
+
+A double tap or double-click zooms in anywhere on the map, also on a pin. Close the full screen map with ✕.
+
+> 🇫🇮 **Suomeksi:** Puhelimessa kaksi sormea siirtää ja zoomaa karttaa, ja yksi sormi vierittää sivua. Koko näytön painike avaa kartan koko ruudulle, jossa yksi sormi siirtää karttaa ja merkin napautus näyttää tiedot kartan päällä. Hiirellä kartta siirtyy vetämällä ja zoomaa painikkeilla, tuplaklikkauksella tai Ctrl + rullalla.
 
 ## Icons
 

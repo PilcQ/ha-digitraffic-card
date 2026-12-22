@@ -15,6 +15,9 @@ export const FOCUS_ZOOM = 13;
 export const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const EARTH_CIRCUMFERENCE = 40075016.686;
 const FIT_PADDING = 24;
+/** Two taps this close in time (ms) and place (px) are a double tap. */
+const DOUBLE_TAP_MS = 400;
+const DOUBLE_TAP_PX = 24;
 
 export interface MapMarker {
   id: string;
@@ -30,6 +33,12 @@ export interface MapCircle {
   latitude: number;
   longitude: number;
   radiusKm: number;
+}
+
+/** What was tapped, shown on the full screen map where the list is hidden. */
+export interface MapInfo {
+  title: string;
+  lines: string[];
 }
 
 interface View {
@@ -98,6 +107,8 @@ export class DigitrafficOsmMap extends LitElement {
     selected: { attribute: false },
     tileUrl: { attribute: false },
     dark: { type: Boolean },
+    full: { type: Boolean, reflect: true },
+    info: { attribute: false },
     labels: { attribute: false },
     _view: { state: true },
     _size: { state: true },
@@ -109,7 +120,16 @@ export class DigitrafficOsmMap extends LitElement {
   selected?: string;
   tileUrl?: string;
   dark = false;
-  labels = { zoomIn: "Zoom in", zoomOut: "Zoom out", recenter: "Show the whole area" };
+  /** Over the whole screen: one finger moves the map, and `info` is shown on it. */
+  full = false;
+  info: MapInfo | null = null;
+  labels = {
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    recenter: "Show the whole area",
+    fullscreen: "Full screen",
+    close: "Close",
+  };
 
   /** Null follows the bounds; set once the user pans, zooms or picks a row. */
   private _view: View | null = null;
@@ -174,6 +194,16 @@ export class DigitrafficOsmMap extends LitElement {
     this._view = { lat: latitude, lon: longitude, z: clampZoom(z) };
   }
 
+  /** Start from what another map shows, so full screen opens in the same place. */
+  copyViewFrom(other: DigitrafficOsmMap): void {
+    this._view = other._view ? { ...other._view } : null;
+    this._boundsKey = other._boundsKey;
+  }
+
+  override focus(options?: FocusOptions): void {
+    (this.renderRoot.querySelector(".map") as HTMLElement | null)?.focus(options);
+  }
+
   recenter(): void {
     this._view = null;
   }
@@ -208,16 +238,14 @@ export class DigitrafficOsmMap extends LitElement {
       const r = map.getBoundingClientRect();
       return [ev.clientX - r.left, ev.clientY - r.top] as const;
     };
-    map.addEventListener("dblclick", (ev) => {
-      if ((ev.target as Element).closest?.(".controls, .marker")) return;
-      this.zoomBy(1, ...local(ev));
-    });
     map.addEventListener(
       "wheel",
       (ev) => {
         // Plain scrolling scrolls the dashboard; Ctrl/⌘ + wheel zooms the map.
-        if (!ev.ctrlKey && !ev.metaKey) return;
-        ev.preventDefault();
+        const zoom = ev.ctrlKey || ev.metaKey;
+        // In full screen the dashboard behind the map must stay still.
+        if (zoom || (this.full && !(ev.target as Element).closest?.(".info"))) ev.preventDefault();
+        if (!zoom) return;
         this.zoomBy(ev.deltaY < 0 ? 1 : -1, ...local(ev));
       },
       { passive: false },
@@ -235,63 +263,109 @@ export class DigitrafficOsmMap extends LitElement {
         this._panBy(...step);
       } else if (ev.key === "+" || ev.key === "=") this.zoomBy(1);
       else if (ev.key === "-") this.zoomBy(-1);
+      else if (ev.key === "Escape" && this.full) {
+        ev.stopPropagation();
+        if (this.info) this._emit("marker-clear");
+        else this._emit("fullscreen-toggle");
+      }
     });
+
+    // Keep the browser from scrolling the page with two fingers: they move the map.
+    const twoFingers = (ev: TouchEvent) => {
+      if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault();
+    };
+    map.addEventListener("touchstart", twoFingers, { passive: false });
+    map.addEventListener("touchmove", twoFingers, { passive: false });
 
     const pointers = new Map<number, { x: number; y: number }>();
     let moved = false;
-    let pinch: { d: number } | null = null;
+    let pinch: { d: number; x: number; y: number } | null = null;
+    let downMarker: string | undefined;
+    let lastTap: { x: number; y: number; at: number } | null = null;
+
+    const capture = (id: number) => {
+      try {
+        map.setPointerCapture?.(id);
+      } catch {
+        // The browser may have taken the finger for scrolling the page already.
+      }
+    };
+    const fingers = () => {
+      const [a, b] = [...pointers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+
     map.addEventListener("pointerdown", (ev) => {
-      if ((ev.target as Element).closest?.(".controls, .attr a, .marker")) return;
+      const target = ev.target as Element;
+      if (target.closest?.(".controls, .info, .attr a")) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-      moved = false;
-      map.setPointerCapture?.(ev.pointerId);
+      // A second finger makes it a gesture, never a tap.
+      moved = pointers.size > 1;
+      downMarker = (target.closest?.(".marker") as HTMLElement | null)?.dataset.id;
+      // Touch in the card: one finger scrolls the dashboard and two move the map.
+      if (ev.pointerType !== "touch" || this.full) capture(ev.pointerId);
       if (pointers.size === 2) {
-        const [p1, p2] = [...pointers.values()];
-        pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y) };
+        pinch = fingers();
+        for (const id of pointers.keys()) capture(id);
       }
     });
     map.addEventListener("pointermove", (ev) => {
       const prev = pointers.get(ev.pointerId);
       if (!prev) return;
       const cur = { x: ev.clientX, y: ev.clientY };
-      pointers.set(ev.pointerId, cur);
       if (pointers.size === 2 && pinch) {
-        const [p1, p2] = [...pointers.values()];
-        const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
-        if (Math.abs(Math.log2(d / pinch.d)) >= 0.6) {
-          const r = map.getBoundingClientRect();
-          this.zoomBy(d > pinch.d ? 1 : -1, (p1.x + p2.x) / 2 - r.left, (p1.y + p2.y) / 2 - r.top);
-          pinch.d = d;
+        pointers.set(ev.pointerId, cur);
+        const now = fingers();
+        // Both fingers moving together drag the map; spreading or pinching zooms.
+        this._panBy(pinch.x - now.x, pinch.y - now.y);
+        pinch.x = now.x;
+        pinch.y = now.y;
+        if (Math.abs(Math.log2(now.d / pinch.d)) >= 0.6) {
+          this.zoomBy(now.d > pinch.d ? 1 : -1, ...local({ clientX: now.x, clientY: now.y }));
+          pinch.d = now.d;
         }
-        moved = true;
         return;
       }
       const dx = cur.x - prev.x;
       const dy = cur.y - prev.y;
-      if (!moved && Math.hypot(dx, dy) < 3) {
-        pointers.set(ev.pointerId, prev);
-        return;
-      }
+      if (!moved && Math.hypot(dx, dy) < 3) return;
       moved = true;
+      pointers.set(ev.pointerId, cur);
+      if (ev.pointerType === "touch" && !this.full) return;
       this._panBy(-dx, -dy);
     });
     const end = (ev: PointerEvent) => {
       if (!pointers.delete(ev.pointerId)) return;
       if (pointers.size < 2) pinch = null;
+      if (moved || ev.type !== "pointerup") {
+        lastTap = null;
+        return;
+      }
+      if (downMarker) this._emit("marker-select", { id: downMarker });
+      else if (this.info) this._emit("marker-clear");
+      // Counted here, because the browser's own dblclick is not reliable on touch
+      // screens or when the first tap redraws the marker under the pointer.
+      const tap = { x: ev.clientX, y: ev.clientY, at: ev.timeStamp };
+      if (
+        lastTap &&
+        tap.at - lastTap.at < DOUBLE_TAP_MS &&
+        Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < DOUBLE_TAP_PX
+      ) {
+        this.zoomBy(1, ...local(ev));
+        lastTap = null;
+      } else lastTap = tap;
     };
     map.addEventListener("pointerup", end);
     map.addEventListener("pointercancel", end);
   }
 
-  private _select(ev: Event, marker: MapMarker): void {
-    ev.stopPropagation();
-    this.dispatchEvent(
-      new CustomEvent("marker-select", {
-        detail: { id: marker.id },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  private _emit(type: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+
+  /** Keyboards and screen readers click without pointer events. */
+  private _onMarkerClick(ev: MouseEvent, marker: MapMarker): void {
+    if (ev.detail === 0) this._emit("marker-select", { id: marker.id });
   }
 
   protected override render() {
@@ -328,9 +402,10 @@ export class DigitrafficOsmMap extends LitElement {
                         m.id === this.selected ? "selected" : ""
                       }"
                       style="transform:translate(${p.x}px,${p.y}px);--marker-color:${m.color}"
+                      data-id=${m.id}
                       title=${m.label}
                       aria-label=${m.label}
-                      @click=${(ev: Event) => this._select(ev, m)}
+                      @click=${(ev: MouseEvent) => this._onMarkerClick(ev, m)}
                     >
                       <ha-icon .icon=${m.icon}></ha-icon>
                     </button>`;
@@ -349,7 +424,23 @@ export class DigitrafficOsmMap extends LitElement {
           <button type="button" title=${this.labels.recenter} @click=${() => this.recenter()}>
             <ha-icon icon="mdi:crosshairs-gps"></ha-icon>
           </button>
+          <button
+            type="button"
+            class="full-btn"
+            title=${this.full ? this.labels.close : this.labels.fullscreen}
+            @click=${() => this._emit("fullscreen-toggle")}
+          >
+            <ha-icon .icon=${this.full ? "mdi:close" : "mdi:fullscreen"}></ha-icon>
+          </button>
         </div>
+        ${
+          this.full && this.info
+            ? html`<div class="info" role="status">
+                <div class="info-title">${this.info.title}</div>
+                ${this.info.lines.map((line) => html`<div>${line}</div>`)}
+              </div>`
+            : nothing
+        }
         <div class="attr">
           ©
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
@@ -417,15 +508,24 @@ export class DigitrafficOsmMap extends LitElement {
       display: block;
       position: relative;
     }
+    :host([full]) {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483000;
+    }
     .map {
       position: absolute;
       inset: 0;
       overflow: hidden;
-      touch-action: none;
+      /* One finger scrolls the dashboard, two move the map. */
+      touch-action: pan-y;
       user-select: none;
       cursor: grab;
       background: #aad3df;
       outline: none;
+    }
+    :host([full]) .map {
+      touch-action: none;
     }
     .map:active {
       cursor: grabbing;
@@ -512,7 +612,9 @@ export class DigitrafficOsmMap extends LitElement {
       top: 8px;
       right: 8px;
       display: flex;
-      flex-direction: column;
+      /* A low map puts the last buttons in a second column on the left. */
+      flex-flow: column wrap-reverse;
+      max-height: calc(100% - 16px);
       gap: 4px;
     }
     .controls button {
@@ -528,6 +630,35 @@ export class DigitrafficOsmMap extends LitElement {
       color: var(--primary-text-color, #212121);
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
       --mdc-icon-size: 20px;
+    }
+    :host([full]) .controls {
+      top: calc(8px + env(safe-area-inset-top, 0px));
+      right: calc(8px + env(safe-area-inset-right, 0px));
+    }
+    .info {
+      position: absolute;
+      z-index: 3;
+      left: calc(8px + env(safe-area-inset-left, 0px));
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      box-sizing: border-box;
+      max-width: min(360px, calc(100% - 16px));
+      max-height: 40%;
+      overflow-y: auto;
+      touch-action: pan-y;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      cursor: default;
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color, #212121);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+    .info-title {
+      font-weight: 500;
+    }
+    :host([full]) .attr {
+      padding-bottom: calc(1px + env(safe-area-inset-bottom, 0px));
     }
     .attr {
       position: absolute;

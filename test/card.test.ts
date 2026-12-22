@@ -201,6 +201,122 @@ describe("digitraffic-card", () => {
     expect(rows(card)[0].classList.contains("expanded")).toBe(true);
   });
 
+  describe("map gestures", () => {
+    const fullMap = () =>
+      document.querySelector("body > digitraffic-osm-map") as DigitrafficOsmMap | null;
+    const surface = (map: DigitrafficOsmMap) => map.shadowRoot!.querySelector(".map")!;
+
+    function fire(
+      target: Element,
+      type: string,
+      x: number,
+      y: number,
+      { id = 1, touch = false } = {},
+    ) {
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: id,
+          pointerType: touch ? "touch" : "mouse",
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+
+    async function mountMap() {
+      const hass = makeHass([
+        pin("a", 1, { title: "Kolari", description: "Tie 3", detour: "Vanhatie" }),
+      ]);
+      const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+      const map = osmMap(card);
+      await map.updateComplete;
+      return { card, map };
+    }
+
+    it("leaves one finger to the page and pans with two", async () => {
+      const { map } = await mountMap();
+      const el = surface(map);
+      const start = { ...map.view! };
+      fire(el, "pointerdown", 100, 100, { touch: true });
+      fire(el, "pointermove", 160, 100, { touch: true });
+      expect(map.view).toEqual(start);
+
+      fire(el, "pointerdown", 200, 100, { id: 2, touch: true });
+      fire(el, "pointermove", 160, 60, { touch: true });
+      fire(el, "pointermove", 200, 60, { id: 2, touch: true });
+      expect(map.view!.lat).not.toBe(start.lat);
+      expect(map.view!.z).toBe(start.z);
+    });
+
+    it("pans with the mouse, also from a marker, without opening it", async () => {
+      const { card, map } = await mountMap();
+      const start = { ...map.view! };
+      const marker = map.shadowRoot!.querySelector(".marker:not(.home)")!;
+      fire(marker, "pointerdown", 100, 100);
+      fire(marker, "pointermove", 140, 100);
+      fire(marker, "pointerup", 140, 100);
+      await card.updateComplete;
+      expect(map.view!.lon).toBeLessThan(start.lon);
+      expect(rows(card)[0].classList.contains("expanded")).toBe(false);
+    });
+
+    it("zooms on a double-click over a marker", async () => {
+      const { map } = await mountMap();
+      const marker = map.shadowRoot!.querySelector(".marker:not(.home)")!;
+      map.zoomBy(-1);
+      const z = map.view!.z;
+      for (let i = 0; i < 2; i++) {
+        fire(marker, "pointerdown", 100, 100);
+        fire(marker, "pointerup", 100, 100);
+      }
+      expect(map.view!.z).toBe(z + 1);
+    });
+
+    it("opens full screen, where one finger pans and a tap shows the details", async () => {
+      const { card, map } = await mountMap();
+      map.zoomBy(-1);
+      const cardView = { ...map.view! };
+      map.shadowRoot!.querySelector<HTMLButtonElement>(".full-btn")!.click();
+      const full = fullMap()!;
+      await full.updateComplete;
+      expect(full.view).toEqual(cardView);
+
+      fire(surface(full), "pointerdown", 100, 100, { touch: true });
+      fire(surface(full), "pointermove", 160, 100, { touch: true });
+      fire(surface(full), "pointerup", 160, 100, { touch: true });
+      expect(full.view!.lon).toBeLessThan(cardView.lon);
+      expect(map.view).toEqual(cardView);
+
+      const marker = full.shadowRoot!.querySelector(".marker:not(.home)")!;
+      fire(marker, "pointerdown", 50, 50, { touch: true });
+      fire(marker, "pointerup", 50, 50, { touch: true });
+      await card.updateComplete;
+      await full.updateComplete;
+      const info = full.shadowRoot!.querySelector(".info")!;
+      expect(info.textContent).toContain("Kolari");
+      expect(info.textContent).toContain("Kiertotie: Vanhatie");
+
+      full.shadowRoot!.querySelector<HTMLButtonElement>(".full-btn")!.click();
+      expect(fullMap()).toBeNull();
+    });
+
+    it("closes the full screen map with Escape and with the card", async () => {
+      const { card, map } = await mountMap();
+      const open = async () => {
+        map.shadowRoot!.querySelector<HTMLButtonElement>(".full-btn")!.click();
+        await fullMap()!.updateComplete;
+      };
+      await open();
+      surface(fullMap()!).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      expect(fullMap()).toBeNull();
+      await open();
+      card.remove();
+      expect(fullMap()).toBeNull();
+    });
+  });
+
   it("filters by type", async () => {
     const hass = makeHass([pin("a", 1, { category: "accident" }), pin("b", 2)]);
     const card = await mount({ types: ["accident"] }, hass);
