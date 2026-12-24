@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { INTEGRATION } from "./incidents";
 import { localizer, resolveLanguage, type LocalizeKey } from "./localize";
 import { CATEGORIES, type DigitrafficCardConfig, type HomeAssistant } from "./types";
+import { register } from "./register";
 
 const DEFAULT_VALUES = {
   types: [...CATEGORIES],
@@ -134,6 +135,4 @@ export class DigitrafficCardEditor extends LitElement {
   `;
 }
 
-if (!customElements.get("digitraffic-card-editor")) {
-  customElements.define("digitraffic-card-editor", DigitrafficCardEditor);
-}
+register("digitraffic-card-editor", DigitrafficCardEditor);

@@ -18,6 +18,7 @@ import { type DigitrafficOsmMap, type MapInfo, type MapMarker } from "./osm-map"
 import "./osm-map";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
+import { register } from "./register";
 
 declare const __VERSION__: string;
 export const CARD_VERSION = __VERSION__;
@@ -545,9 +546,7 @@ export class DigitrafficCard extends LitElement {
   `;
 }
 
-if (!customElements.get("digitraffic-card")) {
-  customElements.define("digitraffic-card", DigitrafficCard);
-}
+register("digitraffic-card", DigitrafficCard);
 
 declare global {
   interface Window {

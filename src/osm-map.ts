@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, svg, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { Bounds } from "./incidents";
+import { register } from "./register";
 
 /**
  * A small OpenStreetMap map drawn by the card itself: plain Web Mercator
@@ -681,6 +682,4 @@ export class DigitrafficOsmMap extends LitElement {
   `;
 }
 
-if (!customElements.get("digitraffic-osm-map")) {
-  customElements.define("digitraffic-osm-map", DigitrafficOsmMap);
-}
+register("digitraffic-osm-map", DigitrafficOsmMap);
