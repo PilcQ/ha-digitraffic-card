@@ -310,6 +310,7 @@ export class DigitrafficCard extends LitElement {
       .tileUrl=${map.tileUrl}
       .dark=${map.dark}
       .labels=${map.labels}
+      .oneFinger=${this._config?.touch_pan !== "two_fingers"}
       @marker-select=${this._onMarker}
       @fullscreen-toggle=${this._openFullMap}
     ></digitraffic-osm-map>`;
@@ -561,7 +562,7 @@ if (!window.customCards.some((c) => c.type === "digitraffic-card")) {
     name: "Digitraffic",
     description: localizer(resolveLanguage(undefined))("description"),
     preview: true,
-    documentationURL: "https://github.com/PilcQ/ha-digitraffic-card",
+    documentationURL: "https://github.com/PilcQ/ha-digitraffic",
   });
 }
 

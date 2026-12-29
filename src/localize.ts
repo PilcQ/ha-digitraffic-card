@@ -53,6 +53,11 @@ const en = {
   "editor.show_map": "Show map",
   "editor.map_height": "Map height",
   "editor.show_home": "Show home on the map",
+  "editor.touch_pan": "Moving the map on a phone",
+  "editor.touch_pan.one_finger": "One finger",
+  "editor.touch_pan.two_fingers": "Two fingers",
+  "editor.touch_pan.help":
+    "One finger: the page does not scroll when you swipe on the map. Two fingers: one finger scrolls the page.",
   "editor.theme": "Map style",
   "editor.theme.auto": "Same as Home Assistant",
   "editor.theme.light": "Light",
@@ -125,6 +130,11 @@ const fi: Record<Key, string> = {
   "editor.show_map": "Näytä kartta",
   "editor.map_height": "Kartan korkeus",
   "editor.show_home": "Näytä koti kartalla",
+  "editor.touch_pan": "Kartan liikutus puhelimella",
+  "editor.touch_pan.one_finger": "Yhdellä sormella",
+  "editor.touch_pan.two_fingers": "Kahdella sormella",
+  "editor.touch_pan.help":
+    "Yhdellä sormella: sivu ei vieri, kun pyyhkäiset kartan päällä. Kahdella sormella: yksi sormi vierittää sivua.",
   "editor.theme": "Kartan tyyli",
   "editor.theme.auto": "Sama kuin Home Assistantissa",
   "editor.theme.light": "Vaalea",

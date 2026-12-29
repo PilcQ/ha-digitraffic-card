@@ -109,6 +109,7 @@ export class DigitrafficOsmMap extends LitElement {
     tileUrl: { attribute: false },
     dark: { type: Boolean },
     full: { type: Boolean, reflect: true },
+    oneFinger: { type: Boolean, reflect: true, attribute: "one-finger" },
     info: { attribute: false },
     labels: { attribute: false },
     _view: { state: true },
@@ -123,6 +124,8 @@ export class DigitrafficOsmMap extends LitElement {
   dark = false;
   /** Over the whole screen: one finger moves the map, and `info` is shown on it. */
   full = false;
+  /** In the card on a phone: one finger moves the map instead of scrolling the page. */
+  oneFinger = true;
   info: MapInfo | null = null;
   labels = {
     zoomIn: "Zoom in",
@@ -303,8 +306,8 @@ export class DigitrafficOsmMap extends LitElement {
       // A second finger makes it a gesture, never a tap.
       moved = pointers.size > 1;
       downMarker = (target.closest?.(".marker") as HTMLElement | null)?.dataset.id;
-      // Touch in the card: one finger scrolls the dashboard and two move the map.
-      if (ev.pointerType !== "touch" || this.full) capture(ev.pointerId);
+      // With two-finger moving, one finger is left to the browser to scroll the page.
+      if (ev.pointerType !== "touch" || this.full || this.oneFinger) capture(ev.pointerId);
       if (pointers.size === 2) {
         pinch = fingers();
         for (const id of pointers.keys()) capture(id);
@@ -332,7 +335,7 @@ export class DigitrafficOsmMap extends LitElement {
       if (!moved && Math.hypot(dx, dy) < 3) return;
       moved = true;
       pointers.set(ev.pointerId, cur);
-      if (ev.pointerType === "touch" && !this.full) return;
+      if (ev.pointerType === "touch" && !this.full && !this.oneFinger) return;
       this._panBy(-dx, -dy);
     });
     const end = (ev: PointerEvent) => {
@@ -518,13 +521,14 @@ export class DigitrafficOsmMap extends LitElement {
       position: absolute;
       inset: 0;
       overflow: hidden;
-      /* One finger scrolls the dashboard, two move the map. */
+      /* Two-finger moving: one finger scrolls the dashboard. */
       touch-action: pan-y;
       user-select: none;
       cursor: grab;
       background: #aad3df;
       outline: none;
     }
+    :host([one-finger]) .map,
     :host([full]) .map {
       touch-action: none;
     }

@@ -225,18 +225,31 @@ describe("digitraffic-card", () => {
       );
     }
 
-    async function mountMap() {
+    async function mountMap(config: Record<string, unknown> = {}) {
       const hass = makeHass([
         pin("a", 1, { title: "Kolari", description: "Tie 3", detour: "Vanhatie" }),
       ]);
-      const card = await mount({ entity: "sensor.home_active_incidents", show_map: true }, hass);
+      const card = await mount(
+        { entity: "sensor.home_active_incidents", show_map: true, ...config },
+        hass,
+      );
       const map = osmMap(card);
       await map.updateComplete;
       return { card, map };
     }
 
-    it("leaves one finger to the page and pans with two", async () => {
+    it("pans with one finger by default", async () => {
       const { map } = await mountMap();
+      const start = { ...map.view! };
+      fire(surface(map), "pointerdown", 100, 100, { touch: true });
+      fire(surface(map), "pointermove", 160, 100, { touch: true });
+      expect(map.view!.lon).toBeLessThan(start.lon);
+      expect(map.hasAttribute("one-finger")).toBe(true);
+    });
+
+    it("can leave one finger to the page and pan with two", async () => {
+      const { map } = await mountMap({ touch_pan: "two_fingers" });
+      expect(map.hasAttribute("one-finger")).toBe(false);
       const el = surface(map);
       const start = { ...map.view! };
       fire(el, "pointerdown", 100, 100, { touch: true });

@@ -26,7 +26,7 @@ _Illustrative example with made-up incidents near Riihimäki. In Home Assistant 
 ## Features
 
 - 🗺️ **Map and list in one card.** The map is [OpenStreetMap](https://www.openstreetmap.org/), drawn by the card itself, with a dark style for dark themes. The area's radius is shown as a dashed circle. The target button shows the whole area again.
-- 👌 **Easy to move on a phone.** Two fingers move and zoom the map while one finger still scrolls the dashboard. The full screen button opens the map over the whole screen. See [Moving the map](#moving-the-map).
+- 👌 **Easy to move on a phone.** One finger moves the map and two fingers zoom. A setting switches to two-finger moving, where one finger scrolls the dashboard. The full screen button opens the map over the whole screen. See [Moving the map](#moving-the-map).
 - 📏 **Nearest first.** Each row shows the road (Vt 3, Kt 50, St 130, Mt 2250), how long the disruption has lasted and the distance.
 - 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
 - 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it. Tap a pin on the map to open its row.
@@ -89,14 +89,16 @@ types:
 
 |                      | In the card                                                         | Full screen                                                   |
 | -------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **Phone and tablet** | Two fingers move and zoom the map, one finger scrolls the dashboard | One finger moves the map, two fingers zoom                    |
+| **Phone and tablet** | One finger moves the map, two fingers zoom                          | One finger moves the map, two fingers zoom                    |
 | **Mouse**            | Drag to move; + and −, double-click or Ctrl/⌘ + mouse wheel to zoom | The same                                                      |
 | **Tap a pin**        | Opens its row in the list                                           | Shows its details in a small panel on the map                 |
 | **Keyboard**         | Arrow keys move, + and − zoom                                       | The same, and Esc closes the details and then the full screen |
 
+To scroll the dashboard with one finger over the map, set **Moving the map on a phone** to **Two fingers** in the card editor (`touch_pan: two_fingers`).
+
 A double tap or double-click zooms in anywhere on the map, also on a pin. Close the full screen map with ✕.
 
-> 🇫🇮 **Suomeksi:** Puhelimessa kaksi sormea siirtää ja zoomaa karttaa, ja yksi sormi vierittää sivua. Koko näytön painike avaa kartan koko ruudulle, jossa yksi sormi siirtää karttaa ja merkin napautus näyttää tiedot kartan päällä. Hiirellä kartta siirtyy vetämällä ja zoomaa painikkeilla, tuplaklikkauksella tai Ctrl + rullalla.
+> 🇫🇮 **Suomeksi:** Puhelimessa yksi sormi siirtää karttaa ja kaksi sormea zoomaa. Kortin editorista voi valita kahden sormen liikutuksen, jolloin yksi sormi vierittää sivua. Koko näytön painike avaa kartan koko ruudulle, jossa yksi sormi siirtää karttaa ja merkin napautus näyttää tiedot kartan päällä. Hiirellä kartta siirtyy vetämällä ja zoomaa painikkeilla, tuplaklikkauksella tai Ctrl + rullalla.
 
 ## Icons
 
@@ -133,6 +135,7 @@ Event kinds need the Digitraffic integration 0.4.0 or newer. With older versions
 | `show_map`   | Show the map                                                                                  | `true`                        |
 | `map_height` | Map height in pixels                                                                          | `220`                         |
 | `show_home`  | Show your home on the map (it never moves the view away from the area)                        | `true`                        |
+| `touch_pan`  | Moving the map on a phone: `one_finger` or `two_fingers`                                      | `one_finger`                  |
 | `theme`      | Map style: `auto` follows Home Assistant's dark mode, or `light` / `dark`                     | `auto`                        |
 | `tile_url`   | Own map tile server, e.g. `https://tiles.example.com/{z}/{x}/{y}.png` (`{s}` also works)      | OpenStreetMap                 |
 | `language`   | `auto`, `fi` or `en`                                                                          | `auto` (Home Assistant's own) |
