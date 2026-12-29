@@ -10,11 +10,12 @@ const DEFAULT_VALUES = {
   show_map: true,
   map_height: 220,
   show_home: true,
+  touch_pan: "one_finger",
   theme: "auto",
   language: "auto",
 };
 
-const MAP_OPTIONS = ["map_height", "theme", "tile_url"];
+const MAP_OPTIONS = ["map_height", "touch_pan", "theme", "tile_url"];
 
 export function editorSchema(t: (key: LocalizeKey) => string) {
   return [
@@ -67,6 +68,18 @@ export function editorSchema(t: (key: LocalizeKey) => string) {
       },
     },
     {
+      name: "touch_pan",
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: (["one_finger", "two_fingers"] as const).map((v) => ({
+            value: v,
+            label: t(`editor.touch_pan.${v}`),
+          })),
+        },
+      },
+    },
+    {
       name: "theme",
       selector: {
         select: {
@@ -108,6 +121,8 @@ export class DigitrafficCardEditor extends LitElement {
         .data=${data}
         .schema=${schema}
         .computeLabel=${(s: { name: string }) => t(`editor.${s.name}` as LocalizeKey)}
+        .computeHelper=${(s: { name: string }) =>
+          s.name === "touch_pan" ? t("editor.touch_pan.help") : undefined}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;

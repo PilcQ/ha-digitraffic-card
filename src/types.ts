@@ -36,6 +36,8 @@ export interface DigitrafficCardConfig {
   show_map?: boolean;
   map_height?: number;
   show_home?: boolean;
+  /** Moving the map in the card on a phone. Default: one_finger. */
+  touch_pan?: "one_finger" | "two_fingers";
   /** Map colours: follow Home Assistant (auto), or always light or dark. */
   theme?: MapTheme;
   /** Own tile server, e.g. https://tiles.example.com/{z}/{x}/{y}.png. */
