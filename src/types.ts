@@ -36,6 +36,10 @@ export interface DigitrafficCardConfig {
   show_map?: boolean;
   map_height?: number;
   show_home?: boolean;
+  /** Show Home Assistant's people on the map. Default: false. */
+  show_people?: boolean;
+  /** Which people to show, e.g. person.anna. Empty shows everyone. */
+  people?: string[];
   /** Moving the map in the card on a phone. Default: one_finger. */
   touch_pan?: "one_finger" | "two_fingers";
   /** Map colours: follow Home Assistant (auto), or always light or dark. */
@@ -66,6 +70,8 @@ export interface HomeAssistant {
   locale?: { language: string };
   language?: string;
   themes?: { darkMode?: boolean };
+  formatEntityState?: (state: HassEntityState) => string;
+  hassUrl?: (path: string) => string;
 }
 
 export interface Incident {

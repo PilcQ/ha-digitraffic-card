@@ -10,12 +10,13 @@ const DEFAULT_VALUES = {
   show_map: true,
   map_height: 220,
   show_home: true,
+  show_people: false,
   touch_pan: "one_finger",
   theme: "auto",
   language: "auto",
 };
 
-const MAP_OPTIONS = ["map_height", "touch_pan", "theme", "tile_url"];
+const MAP_OPTIONS = ["people", "map_height", "touch_pan", "theme", "tile_url"];
 
 export function editorSchema(t: (key: LocalizeKey) => string) {
   return [
@@ -59,8 +60,10 @@ export function editorSchema(t: (key: LocalizeKey) => string) {
       schema: [
         { name: "show_map", selector: { boolean: {} } },
         { name: "show_home", selector: { boolean: {} } },
+        { name: "show_people", selector: { boolean: {} } },
       ],
     },
+    { name: "people", selector: { entity: { multiple: true, filter: [{ domain: "person" }] } } },
     {
       name: "map_height",
       selector: {
@@ -113,7 +116,9 @@ export class DigitrafficCardEditor extends LitElement {
     const t = localizer(resolveLanguage(this.hass, this._config.language));
     const data = { ...DEFAULT_VALUES, ...this._config };
     const schema = editorSchema(t).filter(
-      (s) => !MAP_OPTIONS.includes(s.name) || data.show_map !== false,
+      (s) =>
+        (!MAP_OPTIONS.includes(s.name) || data.show_map !== false) &&
+        (s.name !== "people" || data.show_people === true),
     );
     return html`
       <ha-form
@@ -122,7 +127,7 @@ export class DigitrafficCardEditor extends LitElement {
         .schema=${schema}
         .computeLabel=${(s: { name: string }) => t(`editor.${s.name}` as LocalizeKey)}
         .computeHelper=${(s: { name: string }) =>
-          s.name === "touch_pan" ? t("editor.touch_pan.help") : undefined}
+          s.name === "touch_pan" || s.name === "people" ? t(`editor.${s.name}.help`) : undefined}
         @value-changed=${this._valueChanged}
       ></ha-form>
     `;
@@ -137,6 +142,7 @@ export class DigitrafficCardEditor extends LitElement {
     }
     if (!value.title) delete value.title;
     if (!value.tile_url) delete value.tile_url;
+    if (!(value.people as string[] | undefined)?.length) delete value.people;
     const config = { ...value, type: this._config?.type ?? "custom:digitraffic-card" };
     this.dispatchEvent(
       new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }),

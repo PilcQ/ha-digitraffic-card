@@ -16,6 +16,7 @@ import {
 import { localizer, resolveLanguage, type LocalizeFunc, type LocalizeKey } from "./localize";
 import { type DigitrafficOsmMap, type MapInfo, type MapMarker } from "./osm-map";
 import "./osm-map";
+import { collectPeople, initials, isPerson } from "./people";
 import type { DigitrafficCardConfig, HomeAssistant, Incident } from "./types";
 import "./editor";
 import { register } from "./register";
@@ -45,10 +46,13 @@ export class DigitrafficCard extends LitElement {
   /** The map over the whole screen, while it is open. */
   private _fullMap?: DigitrafficOsmMap;
   private _scrollTimer?: ReturnType<typeof setTimeout>;
+  private _personTimer?: ReturnType<typeof setTimeout>;
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this._scrollTimer);
+    clearTimeout(this._personTimer);
+    this._personTimer = undefined;
     this._closeFullMap();
   }
 
@@ -123,6 +127,18 @@ export class DigitrafficCard extends LitElement {
         color: CATEGORY_STYLE[i.category].color,
         label: `${t(`kind.${i.kind}` as LocalizeKey)}: ${shortTitle(i.title)}`,
       }));
+    // Like home, people are drawn but never fitted: a moving phone must not move the map.
+    for (const person of collectPeople(this.hass!, this._config!)) {
+      pins.push({
+        id: person.entityId,
+        latitude: person.latitude,
+        longitude: person.longitude,
+        icon: "",
+        color: "var(--primary-color, #03a9f4)",
+        label: `${person.name}: ${person.place}`,
+        person: { initials: initials(person.name), picture: person.picture },
+      });
+    }
     const home = this.hass?.states["zone.home"];
     const showHome = this._config?.show_home ?? DEFAULTS.show_home;
     const lat = Number(home?.attributes.latitude);
@@ -150,6 +166,10 @@ export class DigitrafficCard extends LitElement {
 
   /** A tapped pin opens its row in the list. */
   private _onMarker(ev: CustomEvent<{ id: string }>): void {
+    if (isPerson(ev.detail.id)) {
+      this._onPerson(ev.detail.id);
+      return;
+    }
     const incidents = this._incidents();
     const index = incidents.findIndex((i) => i.id === ev.detail.id);
     if (index < 0) return;
@@ -166,6 +186,23 @@ export class DigitrafficCard extends LitElement {
           ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }),
       450,
     );
+  }
+
+  /** A tapped person opens Home Assistant's own dialog, or the panel on the full screen map. */
+  private _onPerson(entityId: string): void {
+    if (this._fullMap) {
+      this._expanded = entityId;
+      return;
+    }
+    // A second tap makes it a double tap, which zooms: then no dialog may cover the map.
+    const second = this._personTimer !== undefined;
+    clearTimeout(this._personTimer);
+    this._personTimer = second
+      ? undefined
+      : setTimeout(() => {
+          this._personTimer = undefined;
+          this._moreInfo(entityId);
+        }, 450);
   }
 
   private get _cardMap(): DigitrafficOsmMap | null {
@@ -197,6 +234,7 @@ export class DigitrafficCard extends LitElement {
     if (!this._fullMap) return;
     this._fullMap.remove();
     this._fullMap = undefined;
+    if (isPerson(this._expanded)) this._expanded = undefined;
     this._cardMap?.focus({ preventScroll: true });
   }
 
@@ -204,8 +242,16 @@ export class DigitrafficCard extends LitElement {
     const incidents = this._incidents();
     const selected = incidents.find((i) => i.id === this._expanded);
     Object.assign(this._fullMap!, this._mapProps(incidents, this._t), {
-      info: selected ? this._mapInfo(selected, this._t) : null,
+      info: selected ? this._mapInfo(selected, this._t) : this._personInfo(),
     });
+  }
+
+  private _personInfo(): MapInfo | null {
+    if (!isPerson(this._expanded)) return null;
+    const person = collectPeople(this.hass!, this._config!).find(
+      (p) => p.entityId === this._expanded,
+    );
+    return person ? { title: person.name, lines: [person.place] } : null;
   }
 
   /** The tapped incident in a few lines, for the full screen map. */
@@ -231,8 +277,7 @@ export class DigitrafficCard extends LitElement {
     }
   }
 
-  private _moreInfo(ev: Event, entityId: string): void {
-    ev.stopPropagation();
+  private _moreInfo(entityId: string): void {
     this.dispatchEvent(
       new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }),
     );
@@ -384,7 +429,7 @@ export class DigitrafficCard extends LitElement {
             incident.comment && incident.comment !== incident.detour ? incident.comment : null,
           )}
         </dl>
-        <button class="link" @click=${(ev: Event) => this._moreInfo(ev, incident.entityId)}>
+        <button class="link" @click=${() => this._moreInfo(incident.entityId)}>
           ${t("more_info")}
         </button>
       </div>
