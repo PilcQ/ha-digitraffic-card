@@ -31,7 +31,8 @@ _Illustrative example with made-up incidents near Riihimäki. In Home Assistant 
 - 🚨 **An icon for what is happening** (accident, roadworks, closure, stranded vehicle, animal, weather…) on the map pins and in the list, coloured by type: accidents red, closures orange, others yellow. See [Icons](#icons).
 - 👆 **Tap a row** to open the full announcement (location, details, detour, estimated duration, start and end) and to centre the map on it. Tap a pin on the map to open its row.
 - 🏠 **One card per area.** Pick Home, Work or the cottage if you added the integration several times. The map always shows the chosen area (its centre and radius) and its incidents, even when your home is elsewhere.
-- 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, map height, map style, own tile server, language.
+- 👪 **People on the map (optional).** Show where the people in Home Assistant's People list are, with their pictures. Off by default. See [People on the map](#people-on-the-map).
+- 🎛️ **Visual editor**, no YAML needed: area, types, maximum rows, map on or off, people on the map, map height, map style, own tile server, language.
 - 🇫🇮 🇬🇧 Finnish and English. By default the card follows your Home Assistant language.
 
 ## Requirements
@@ -100,6 +101,28 @@ A double tap or double-click zooms in anywhere on the map, also on a pin. Close 
 
 > 🇫🇮 **Suomeksi:** Puhelimessa yksi sormi siirtää karttaa ja kaksi sormea zoomaa. Kortin editorista voi valita kahden sormen liikutuksen, jolloin yksi sormi vierittää sivua. Koko näytön painike avaa kartan koko ruudulle, jossa yksi sormi siirtää karttaa ja merkin napautus näyttää tiedot kartan päällä. Hiirellä kartta siirtyy vetämällä ja zoomaa painikkeilla, tuplaklikkauksella tai Ctrl + rullalla.
 
+## People on the map
+
+Turn on **Show people on the map** in the card editor to see the people of Home Assistant's **Settings → People** list next to the traffic incidents. Leave **People to show** empty for everyone, or choose some of them:
+
+```yaml
+type: custom:digitraffic-card
+entity: sensor.home_active_incidents
+show_map: true
+show_people: true
+people:
+  - person.anna
+  - person.ville
+```
+
+- Each person is shown with their picture, or their initials if they have none. Tap a person for more information.
+- People do not move the view: someone outside the area is found by zooming out or moving the map.
+- People who would cover each other, home or an incident are drawn side by side, slightly off their real place. Zoom in to see the exact places.
+- A person needs a device tracker with a location, for example the Home Assistant Companion app. Someone tracked only by the router is shown at home when they are home, and not at all when away.
+- Everyone who can open the dashboard sees the people on the card. The card sends their locations nowhere.
+
+> 🇫🇮 **Suomeksi:** Laita kortin editorista päälle **Näytä henkilöt kartalla**, niin kartalla näkyvät Home Assistantin Henkilöt-listan ihmiset. Voit myös valita, ketkä näytetään. Asetus on oletuksena pois päältä. Henkilöt eivät siirrä karttaa, joten alueen ulkopuolella olevan näet loitontamalla.
+
 ## Icons
 
 Each incident gets an icon for what is happening. The same icon is used on the map pin, in the card's list and as the `geo_location` entity's icon. The colour comes from the type: red for accidents, orange for closures and yellow for everything else. The first matching kind in this table wins, and the announcement's own details are checked before its title and comment.
@@ -126,19 +149,21 @@ Event kinds need the Digitraffic integration 0.4.0 or newer. With older versions
 
 ## Options
 
-| Option       | Description                                                                                   | Default                       |
-| ------------ | --------------------------------------------------------------------------------------------- | ----------------------------- |
-| `entity`     | The area's incident sensor, for example `sensor.home_active_incidents`. Empty shows all areas | all areas                     |
-| `title`      | Card title                                                                                    | Traffic messages              |
-| `types`      | Which types to show: `accident`, `closure`, `other`                                           | all                           |
-| `max_rows`   | Rows shown before **+N more**                                                                 | `5`                           |
-| `show_map`   | Show the map                                                                                  | `true`                        |
-| `map_height` | Map height in pixels                                                                          | `220`                         |
-| `show_home`  | Show your home on the map (it never moves the view away from the area)                        | `true`                        |
-| `touch_pan`  | Moving the map on a phone: `one_finger` or `two_fingers`                                      | `one_finger`                  |
-| `theme`      | Map style: `auto` follows Home Assistant's dark mode, or `light` / `dark`                     | `auto`                        |
-| `tile_url`   | Own map tile server, e.g. `https://tiles.example.com/{z}/{x}/{y}.png` (`{s}` also works)      | OpenStreetMap                 |
-| `language`   | `auto`, `fi` or `en`                                                                          | `auto` (Home Assistant's own) |
+| Option        | Description                                                                                   | Default                       |
+| ------------- | --------------------------------------------------------------------------------------------- | ----------------------------- |
+| `entity`      | The area's incident sensor, for example `sensor.home_active_incidents`. Empty shows all areas | all areas                     |
+| `title`       | Card title                                                                                    | Traffic messages              |
+| `types`       | Which types to show: `accident`, `closure`, `other`                                           | all                           |
+| `max_rows`    | Rows shown before **+N more**                                                                 | `5`                           |
+| `show_map`    | Show the map                                                                                  | `true`                        |
+| `map_height`  | Map height in pixels                                                                          | `220`                         |
+| `show_home`   | Show your home on the map (it never moves the view away from the area)                        | `true`                        |
+| `show_people` | Show Home Assistant's people on the map                                                       | `false`                       |
+| `people`      | Which people to show, a list such as `person.anna`. Empty shows everyone                      | everyone                      |
+| `touch_pan`   | Moving the map on a phone: `one_finger` or `two_fingers`                                      | `one_finger`                  |
+| `theme`       | Map style: `auto` follows Home Assistant's dark mode, or `light` / `dark`                     | `auto`                        |
+| `tile_url`    | Own map tile server, e.g. `https://tiles.example.com/{z}/{x}/{y}.png` (`{s}` also works)      | OpenStreetMap                 |
+| `language`    | `auto`, `fi` or `en`                                                                          | `auto` (Home Assistant's own) |
 
 ## Data and attribution
 

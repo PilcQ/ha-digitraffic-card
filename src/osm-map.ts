@@ -19,6 +19,16 @@ const FIT_PADDING = 24;
 /** Two taps this close in time (ms) and place (px) are a double tap. */
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_PX = 24;
+/** Pixels between the centres of a person and the marker next to it: a slight overlap is fine. */
+const PERSON_GAP = 24;
+/** Where a person may be drawn: the real place, then around it one and two steps away. */
+const PERSON_OFFSETS = [0, 1, 2].flatMap((ring) =>
+  Array.from({ length: ring ? ring * 8 : 1 }, (_, i) => {
+    const angle = (i / (ring * 8 || 1)) * 2 * Math.PI;
+    const r = ring * (PERSON_GAP + 1);
+    return [Math.round(r * Math.cos(angle)), Math.round(r * Math.sin(angle))] as const;
+  }),
+);
 
 export interface MapMarker {
   id: string;
@@ -28,6 +38,8 @@ export interface MapMarker {
   color: string;
   label: string;
   home?: boolean;
+  /** A person: the picture, or the initials when there is none. */
+  person?: { initials: string; picture?: string };
 }
 
 export interface MapCircle {
@@ -89,6 +101,30 @@ export function fitView(bounds: Bounds, w: number, h: number, maxZoom = FOCUS_ZO
   // Quarter steps keep the tiles sharp enough and the view stable.
   const snapped = Math.floor(z * 4) / 4;
   return { lat: centre.lat, lon: centre.lon, z: clampZoom(Math.min(snapped, maxZoom)) };
+}
+
+/**
+ * Moves people off whatever they would cover or hide under (home, incidents and
+ * each other), as a family at home shares one spot. The nearest free place at most
+ * two steps away wins, so nobody drifts far from the real location; zooming in
+ * separates the markers.
+ */
+export function spreadPeople<T extends { person?: boolean; x: number; y: number }>(
+  markers: T[],
+): T[] {
+  const placed = markers.filter((m) => !m.person).map(({ x, y }) => ({ x, y }));
+  const room = (x: number, y: number) =>
+    Math.min(Infinity, ...placed.map((p) => Math.hypot(p.x - x, p.y - y)));
+  return markers.map((m) => {
+    if (!m.person) return m;
+    const places = PERSON_OFFSETS.map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy }));
+    const spot =
+      places.find((p) => room(p.x, p.y) >= PERSON_GAP) ??
+      // No free place: the one with the most room.
+      places.reduce((best, p) => (room(p.x, p.y) > room(best.x, best.y) ? p : best));
+    placed.push(spot);
+    return { ...m, ...spot };
+  });
 }
 
 /** The tile address: {z}/{x}/{y}, and {s} for servers with a, b and c subdomains. */
@@ -397,12 +433,17 @@ export class DigitrafficOsmMap extends LitElement {
           ${
             view
               ? repeat(
-                  this.markers,
-                  (m) => m.id,
-                  (m) => {
-                    const p = toScreen(m.latitude, m.longitude);
+                  spreadPeople(
+                    this.markers.map((m) => ({
+                      m,
+                      person: Boolean(m.person),
+                      ...toScreen(m.latitude, m.longitude),
+                    })),
+                  ),
+                  ({ m }) => m.id,
+                  ({ m, ...p }) => {
                     return html`<button
-                      class="marker ${m.home ? "home" : ""} ${
+                      class="marker ${m.home ? "home" : m.person ? "person" : ""} ${
                         m.id === this.selected ? "selected" : ""
                       }"
                       style="transform:translate(${p.x}px,${p.y}px);--marker-color:${m.color}"
@@ -411,7 +452,11 @@ export class DigitrafficOsmMap extends LitElement {
                       aria-label=${m.label}
                       @click=${(ev: MouseEvent) => this._onMarkerClick(ev, m)}
                     >
-                      <ha-icon .icon=${m.icon}></ha-icon>
+                      ${
+                        m.person
+                          ? this._renderPerson(m.person)
+                          : html`<ha-icon .icon=${m.icon}></ha-icon>`
+                      }
                     </button>`;
                   },
                 )
@@ -453,6 +498,21 @@ export class DigitrafficOsmMap extends LitElement {
         </div>
       </div>
     `;
+  }
+
+  /** The initials stay under the picture and show if it does not load. */
+  private _renderPerson(person: NonNullable<MapMarker["person"]>) {
+    return html`${person.initials}${
+      person.picture
+        ? html`<img
+            alt=""
+            draggable="false"
+            src=${person.picture}
+            @load=${(ev: Event) => (ev.target as HTMLElement).classList.remove("missing")}
+            @error=${(ev: Event) => (ev.target as HTMLElement).classList.add("missing")}
+          />`
+        : nothing
+    }`;
   }
 
   private _renderTiles(view: View, c: { x: number; y: number }, w: number, h: number) {
@@ -605,6 +665,24 @@ export class DigitrafficOsmMap extends LitElement {
       width: 22px;
       height: 22px;
       --mdc-icon-size: 14px;
+    }
+    .marker.person {
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1;
+      border-color: var(--marker-color);
+    }
+    .marker.person img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .marker.person img.missing {
+      visibility: hidden;
     }
     .marker.selected {
       z-index: 1;
